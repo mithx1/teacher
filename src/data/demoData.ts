@@ -1,6 +1,11 @@
 // Fake sample data. All names and emails are invented; example.com is a reserved domain.
-import type { Assessment, ClassRoom, DemoState, Score, Student } from './types';
-import { scoreKey } from './types';
+import type { Assessment, ClassRoom, DemoState, Score, Student, Teacher } from './types';
+import { attendanceKey, scoreKey } from './types';
+
+const teachers: Teacher[] = [
+  { id: 't1', name: 'Ms. Reyes' },
+  { id: 't2', name: 'Mr. Santos' },
+];
 
 const students: Student[] = [
   ['s1', 'Juan', 'Dela Cruz'],
@@ -31,6 +36,9 @@ const classes: ClassRoom[] = [
     periods,
     autoRelease: false,
     studentIds: students.map((s) => s.id),
+    teacherId: 't1',
+    room: 'Room 204',
+    schedules: [{ weekday: 1, startTime: '08:00', endTime: '08:50' }],
   },
   {
     id: 'eng9-rizal',
@@ -41,6 +49,9 @@ const classes: ClassRoom[] = [
     periods,
     autoRelease: true,
     studentIds: students.map((s) => s.id),
+    teacherId: 't2',
+    room: 'Room 204',
+    schedules: [{ weekday: 1, startTime: '09:00', endTime: '09:50' }],
   },
 ];
 
@@ -96,16 +107,31 @@ Object.assign(scores[scoreKey('m-pt1', 's1')], {
 });
 Object.assign(scores[scoreKey('m-quiz2', 's1')], { points: 17 });
 
+const attendance: DemoState['attendance'] = {};
+students.forEach((student) => {
+  attendance[attendanceKey('2026-11-30', 'math9-rizal', student.id)] = {
+    date: '2026-11-30',
+    classId: 'math9-rizal',
+    studentId: student.id,
+    status: student.id === 's2' ? 'absent' : student.id === 's3' ? 'tardy' : 'present',
+    markedByTeacherId: 't1',
+    updatedAt: '2026-11-30T00:20:00.000Z',
+  };
+});
+
 export function createDemoState(): DemoState {
   return {
-    version: 1,
+    version: 2,
     role: 'teacher',
+    activeTeacherId: 't2',
     viewAsStudentId: 's1',
     students: structuredClone(students),
     classes: structuredClone(classes),
     assessments: structuredClone(assessments),
+    teachers: structuredClone(teachers),
     scores: structuredClone(scores),
     // Juan has seen Quiz 1 (before the correction) and Quiz 2, but not the task, so the demo shows "Updated" and "New".
     seen: { s1: { 'm-quiz1': day(4), 'm-quiz2': day(11), 'e-ww1': day(6), 'e-pt1': day(14) } },
+    attendance: structuredClone(attendance),
   };
 }

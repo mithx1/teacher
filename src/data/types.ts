@@ -2,6 +2,12 @@
 // but lives only in the browser (ADR-013).
 
 export type Role = 'teacher' | 'student';
+export type AttendanceStatus = 'present' | 'tardy' | 'absent';
+
+export interface Teacher {
+  id: string;
+  name: string;
+}
 
 export interface Student {
   id: string;
@@ -27,6 +33,16 @@ export interface ClassRoom {
   /** ADR-005: when on, scores are released to students as they are saved. */
   autoRelease: boolean;
   studentIds: string[];
+  teacherId: string;
+  room: string;
+  schedules: ClassSchedule[];
+}
+
+export interface ClassSchedule {
+  /** JavaScript day of week: Sunday = 0. */
+  weekday: number;
+  startTime: string;
+  endTime: string;
 }
 
 export interface Assessment {
@@ -51,18 +67,34 @@ export interface Score {
   updatedAfterReleaseAt: string | null;
 }
 
+export interface AttendanceRecord {
+  date: string;
+  classId: string;
+  studentId: string;
+  status: AttendanceStatus;
+  markedByTeacherId: string;
+  updatedAt: string;
+}
+
 export interface DemoState {
-  version: 1;
+  version: 2;
   role: Role;
+  /** Which teacher the school-level prototype is currently simulating. */
+  activeTeacherId: string;
   /** Which student the "student view" is showing. */
   viewAsStudentId: string;
   students: Student[];
   classes: ClassRoom[];
   assessments: Assessment[];
+  teachers: Teacher[];
   /** Keyed by `${assessmentId}:${studentId}`. */
   scores: Record<string, Score>;
   /** seen[studentId][assessmentId] = ISO time the student last viewed it (ADR-009 indicators). */
   seen: Record<string, Record<string, string>>;
+  /** Keyed by `${date}:${classId}:${studentId}`. */
+  attendance: Record<string, AttendanceRecord>;
 }
 
 export const scoreKey = (assessmentId: string, studentId: string) => `${assessmentId}:${studentId}`;
+export const attendanceKey = (date: string, classId: string, studentId: string) =>
+  `${date}:${classId}:${studentId}`;

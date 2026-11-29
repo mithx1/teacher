@@ -17,7 +17,11 @@ A clickable prototype of a web gradebook for teachers and students at Philippine
    - "How is this calculated?"
    - "New" and "Updated" markers, and teacher comments
 3. Change a released score as the teacher, then check the student's "Updated" marker.
-4. **Reset demo** restores the sample data.
+4. **Attendance:** open the Attendance tab for a class.
+   - Record Present, Tardy or Absent by scheduled period.
+   - Switch the teacher to *Mr. Santos* and open English to see Maria's earlier absence in Mathematics.
+   - The sample schedule is Monday 30 November 2026.
+5. **Reset demo** restores the sample data.
 
 The DepEd-style grading values are **unverified placeholders** (see [ADR-004](docs/adr/0004-grading-model-configurable-weighted-categories.md)).
 
@@ -37,7 +41,7 @@ Pushing to `main` runs the tests and deploys to GitHub Pages through GitHub Acti
 ## Project docs
 
 - [MVP scope](docs/mvp-scope.md)
-- [Architecture Decision Records](docs/adr/README.md)
+- [Architecture Decision Records](docs/adr/README.md), including the prototype-only attendance and shared-teacher decision in [ADR-014](docs/adr/0014-scheduled-period-attendance.md)
 
 ## Code map
 

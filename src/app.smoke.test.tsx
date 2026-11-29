@@ -20,6 +20,7 @@ describe('routes render', () => {
     '/teacher',
     '/teacher/classes/math9-rizal',
     '/teacher/classes/math9-rizal/assessments/m-quiz1',
+    '/teacher/classes/math9-rizal/attendance',
     '/teacher/classes/math9-rizal/roster',
     '/teacher/classes/math9-rizal/scheme',
     '/student',
@@ -46,5 +47,15 @@ describe('routes render', () => {
     expect(html).toContain('Updated');
     expect(html).toContain('New');
     expect(html).toContain('Re-checked item 7');
+  });
+
+  it('shows schedule-based attendance and earlier-period alerts', () => {
+    const html = render('/teacher/classes/eng9-rizal/attendance');
+    expect(html).toContain('Period roll call');
+    expect(html).toContain('Room 204');
+    expect(html).toContain('Maria Santos');
+    expect(html).toContain('Absent');
+    expect(html).toContain('Mathematics 9');
+    expect(html).toContain('Not marked');
   });
 });

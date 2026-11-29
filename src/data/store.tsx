@@ -3,12 +3,14 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 import { createDemoState } from './demoData';
 import type { Assessment, DemoState, Role, Student } from './types';
-import { scoreKey } from './types';
+import { attendanceKey, scoreKey } from './types';
+import type { AttendanceStatus } from './types';
 
-const STORAGE_KEY = 'gradebook-demo-v1';
+const STORAGE_KEY = 'gradebook-demo-v2';
 
 export type Action =
   | { type: 'setRole'; role: Role }
+  | { type: 'setActiveTeacher'; teacherId: string }
   | { type: 'viewAsStudent'; studentId: string }
   | { type: 'setScore'; assessmentId: string; studentId: string; points: number | null; comment: string }
   | { type: 'release'; assessmentId: string }
@@ -16,6 +18,8 @@ export type Action =
   | { type: 'addAssessment'; assessment: Omit<Assessment, 'id' | 'createdAt' | 'releasedAt'> }
   | { type: 'addStudents'; classId: string; students: Omit<Student, 'id' | 'status'>[] }
   | { type: 'markSeen'; studentId: string; assessmentIds: string[] }
+  | { type: 'setAttendance'; date: string; classId: string; studentId: string; status: AttendanceStatus }
+  | { type: 'setAllAttendance'; date: string; classId: string; studentIds: string[]; status: AttendanceStatus }
   | { type: 'reset' };
 
 const now = () => new Date().toISOString();
@@ -25,6 +29,8 @@ export function reducer(state: DemoState, action: Action): DemoState {
   switch (action.type) {
     case 'setRole':
       return { ...state, role: action.role };
+    case 'setActiveTeacher':
+      return { ...state, activeTeacherId: action.teacherId };
     case 'viewAsStudent':
       return { ...state, viewAsStudentId: action.studentId };
     case 'setScore': {
@@ -95,6 +101,23 @@ export function reducer(state: DemoState, action: Action): DemoState {
       for (const id of action.assessmentIds) mine[id] = t;
       return { ...state, seen: { ...state.seen, [action.studentId]: mine } };
     }
+    case 'setAttendance':
+    case 'setAllAttendance': {
+      const ids = action.type === 'setAttendance' ? [action.studentId] : action.studentIds;
+      const attendance = { ...state.attendance };
+      const t = now();
+      for (const studentId of ids) {
+        attendance[attendanceKey(action.date, action.classId, studentId)] = {
+          date: action.date,
+          classId: action.classId,
+          studentId,
+          status: action.status,
+          markedByTeacherId: state.activeTeacherId,
+          updatedAt: t,
+        };
+      }
+      return { ...state, attendance };
+    }
     case 'reset':
       return createDemoState();
   }
@@ -105,7 +128,7 @@ function load(): DemoState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DemoState;
-      if (parsed.version === 1) return parsed;
+      if (parsed.version === 2) return parsed;
     }
   } catch {
     // Corrupt or unavailable storage: fall back to fresh demo data.

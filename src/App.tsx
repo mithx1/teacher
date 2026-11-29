@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { useStore } from './data/store';
 import { AssessmentPage } from './pages/teacher/AssessmentPage';
+import { AttendancePage } from './pages/teacher/AttendancePage';
 import { ClassPage } from './pages/teacher/ClassPage';
 import { RosterPage } from './pages/teacher/RosterPage';
 import { SchemePage } from './pages/teacher/SchemePage';
@@ -30,6 +31,7 @@ export function AppRoutes() {
         <Route index element={<Home />} />
         <Route path="teacher" element={<TeacherHome />} />
         <Route path="teacher/classes/:classId" element={<ClassPage />} />
+        <Route path="teacher/classes/:classId/attendance" element={<AttendancePage />} />
         <Route path="teacher/classes/:classId/assessments/:assessmentId" element={<AssessmentPage />} />
         <Route path="teacher/classes/:classId/roster" element={<RosterPage />} />
         <Route path="teacher/classes/:classId/scheme" element={<SchemePage />} />

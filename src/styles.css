@@ -126,6 +126,7 @@ select, .react-aria-Input, .react-aria-TextArea, input, textarea {
 .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: center; }
 .section-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .status { min-height: 1.5em; margin: 0.25rem 0; color: #14532d; font-weight: 600; }
+.block { display: block; }
 
 .cards { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .card, .grade-card, .result, .release-box, .preview, .category-block {
@@ -188,6 +189,49 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 .result p { margin: 0.25rem 0; }
 .score { font-size: 1.15rem; }
 .comment { margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; background: #f3f4f6; border-left: 4px solid #6b7280; border-radius: 6px; }
+
+/* Attendance */
+.attendance-layout {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+.schedule-list, .alert-list { list-style: none; padding: 0; margin: 0.5rem 0; }
+.schedule-list li {
+  display: grid;
+  grid-template-columns: 7rem 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-top: 0;
+  background: var(--surface);
+}
+.schedule-list li:first-child { border-top: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
+.schedule-list li:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.schedule-list .schedule-current { background: #eef2ff; border-left: 4px solid var(--primary); }
+.schedule-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.alert-list { display: grid; gap: 0.5rem; }
+.attendance-options { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.attendance-option {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #6b7280;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.attendance-option[data-selected].present { background: #dcfce7; color: #14532d; border-color: #166534; }
+.attendance-option[data-selected].tardy { background: #fef3c7; color: #78350f; border-color: #92400e; }
+.attendance-option[data-selected].absent { background: #fee2e2; color: #991b1b; border-color: #991b1b; }
+.attendance-table td, .attendance-table th { white-space: normal; }
+
+@media (min-width: 800px) {
+  .attendance-layout { grid-template-columns: 1.3fr 1fr; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

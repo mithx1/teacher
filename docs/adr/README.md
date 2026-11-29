@@ -17,3 +17,4 @@ Lightweight MADR-style records. An ADR becomes Accepted only once the decision i
 | [ADR-011](0011-frontend-framework.md) | Frontend framework (Solid 2.0 research) | Superseded by ADR-012 | 2026-11-21 |
 | [ADR-012](0012-frontend-react-typescript.md) | Frontend is React with TypeScript | Accepted | 2026-11-21 |
 | [ADR-013](0013-prototype-plan.md) | Clickable prototype with fake data, hosted as a static site | Accepted | 2026-11-21 |
+| [ADR-014](0014-scheduled-period-attendance.md) | Attendance is recorded per scheduled class period and shared between teachers | Accepted for the prototype; production authorization remains open | 2026-11-30 |

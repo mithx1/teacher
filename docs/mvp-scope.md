@@ -19,6 +19,10 @@ Consolidated from ADR-001 to ADR-010. Updated 2026-11-21.
 8. Corrections are kept in a **permanent history**. Changed released grades show "Updated". The teacher **locks** finished quarters. *(ADR-006)*
 9. The teacher **exports** grades to CSV for the school's official record. *(ADR-010)*
 
+## Prototype extension
+
+* **Scheduled attendance:** teachers record Present, Tardy or Absent for each class period. The schedule shows a student's expected subject and room, and later teachers can see earlier-period absence or missing roll-call concerns. This is accepted for the fake-data prototype only; production workspace permissions remain undecided. *(ADR-014)*
+
 ## Cross-cutting acceptance criteria
 
 * **Authorization:** students see only their own released data; teachers see only their own workspace. Enforced on the server and tested.

@@ -25,6 +25,17 @@ export function TeacherHome() {
               <p>
                 {c.autoRelease ? 'Scores are released automatically' : 'You release scores per assessment'}
               </p>
+              {c.schedules.length > 0 && (
+                <p className="muted small-text">
+                  {c.schedules.map((schedule) => {
+                    const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][schedule.weekday];
+                    return `${day} ${schedule.startTime} · ${c.room}`;
+                  }).join(', ')}
+                </p>
+              )}
+              <Link to={`/teacher/classes/${c.id}/attendance`} className="react-aria-Button">
+                Take attendance
+              </Link>
               {drafts > 0 && (
                 <p>
                   <Badge tone="warn">

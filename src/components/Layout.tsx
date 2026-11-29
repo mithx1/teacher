@@ -68,6 +68,21 @@ export function Layout() {
               <Radio value="student">Student</Radio>
             </div>
           </RadioGroup>
+          {role === 'teacher' && (
+            <label className="student-picker">
+              <span>Teacher</span>
+              <select
+                value={state.activeTeacherId}
+                onChange={(e) => dispatch({ type: 'setActiveTeacher', teacherId: e.target.value })}
+              >
+                {state.teachers.map((teacher) => (
+                  <option key={teacher.id} value={teacher.id}>
+                    {teacher.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {role === 'student' && (
             <label className="student-picker">
               <span>Student</span>
