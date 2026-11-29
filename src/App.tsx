@@ -8,6 +8,7 @@ import { RosterPage } from './pages/teacher/RosterPage';
 import { SchemePage } from './pages/teacher/SchemePage';
 import { TeacherHome } from './pages/teacher/TeacherHome';
 import { StudentClassPage } from './pages/student/StudentClassPage';
+import { StudentAttendancePage } from './pages/student/StudentAttendancePage';
 import { StudentHome } from './pages/student/StudentHome';
 import { NotFound } from './pages/NotFound';
 
@@ -36,6 +37,7 @@ export function AppRoutes() {
         <Route path="teacher/classes/:classId/roster" element={<RosterPage />} />
         <Route path="teacher/classes/:classId/scheme" element={<SchemePage />} />
         <Route path="student" element={<StudentHome />} />
+        <Route path="student/attendance" element={<StudentAttendancePage />} />
         <Route path="student/classes/:classId" element={<StudentClassPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

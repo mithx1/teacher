@@ -42,6 +42,38 @@ export function attendanceRecord(
   return state.attendance[attendanceKey(date, classId, studentId)];
 }
 
+export interface StudentAttendanceView {
+  cls: ClassRoom;
+  startTime: string;
+  endTime: string;
+  room: string;
+  teacherName: string;
+  record: AttendanceRecord | undefined;
+}
+
+/** Student view: only the selected student's classes and attendance records. */
+export function studentAttendanceView(
+  state: DemoState,
+  studentId: string,
+  date: string,
+): StudentAttendanceView[] {
+  const weekday = new Date(`${date}T12:00:00`).getDay();
+  return studentClasses(state, studentId)
+    .flatMap((cls) => {
+      const schedule = cls.schedules.find((item) => item.weekday === weekday);
+      if (!schedule) return [];
+      return [{
+        cls,
+        startTime: schedule.startTime,
+        endTime: schedule.endTime,
+        room: cls.room,
+        teacherName: state.teachers.find((teacher) => teacher.id === cls.teacherId)?.name ?? 'Teacher',
+        record: attendanceRecord(state, date, cls.id, studentId),
+      }];
+    })
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
 export interface AttendanceAlert {
   student: Student;
   class: ClassRoom;

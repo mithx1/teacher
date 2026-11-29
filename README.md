@@ -16,6 +16,7 @@ A clickable prototype of a web gradebook for teachers and students at Philippine
    - the running grade, "so far, based on N of M assessments"
    - "How is this calculated?"
    - "New" and "Updated" markers, and teacher comments
+   - **View my attendance** for the day's schedule and Juan's recorded status
 3. Change a released score as the teacher, then check the student's "Updated" marker.
 4. **Attendance:** open the Attendance tab for a class.
    - Record Present, Tardy or Absent by scheduled period.

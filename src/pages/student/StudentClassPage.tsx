@@ -43,6 +43,9 @@ function StudentClass({ studentId }: { studentId: string }) {
       <PageHeading>
         {cls.subject} – {cls.section}
       </PageHeading>
+      <p>
+        <Link to="/student/attendance">View my attendance</Link>
+      </p>
       <PeriodSelect id="student-period" periods={cls.periods} value={periodId} onChange={setPeriodId} />
 
       <section className="grade-card" aria-labelledby="sofar-h">

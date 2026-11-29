@@ -12,7 +12,12 @@ export function StudentHome() {
 
   return (
     <>
-      <PageHeading sub="Your released grades and feedback">Hi, {student.firstName}!</PageHeading>
+      <PageHeading sub="Your released grades, feedback and attendance">Hi, {student.firstName}!</PageHeading>
+      <p>
+        <Link to="/student/attendance" className="react-aria-Button">
+          View my attendance
+        </Link>
+      </p>
       {classes.length === 0 && <p>You're not in any classes yet.</p>}
       <ul className="cards">
         {classes.map((cls) => {

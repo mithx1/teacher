@@ -16,6 +16,7 @@ The current product is an individual-teacher gradebook, while this workflow need
 * No saved record is displayed distinctly as **Not marked**. It is not converted silently to absent.
 * The recording teacher and update time are retained with each attendance record.
 * Teachers can see attendance follow-up from earlier periods for students enrolled in their current class. This shared view contains attendance context, not grades.
+* Students can see their own schedule and attendance by date. They cannot see another student's attendance or cross-teacher follow-up notes.
 * The prototype simulates multiple teachers inside one fake-data workspace so the shared workflow can be demonstrated.
 
 ## Rationale
@@ -33,5 +34,4 @@ Recording against a scheduled occurrence avoids a single daily status incorrectl
 
 * Validate whether schools use class periods, room-based schedules, or both as the source of expected location.
 * Decide the rules and deadline for turning an unmarked period into follow-up or absence.
-* Decide whether students can view their own attendance.
 * Add the attendance records ADR and production authorization before real student data is used.

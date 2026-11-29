@@ -24,6 +24,7 @@ describe('routes render', () => {
     '/teacher/classes/math9-rizal/roster',
     '/teacher/classes/math9-rizal/scheme',
     '/student',
+    '/student/attendance',
     '/student/classes/math9-rizal',
     '/nope',
   ])('%s', (path) => {
@@ -56,6 +57,15 @@ describe('routes render', () => {
     expect(html).toContain('Maria Santos');
     expect(html).toContain('Absent');
     expect(html).toContain('Mathematics 9');
+    expect(html).toContain('Not marked');
+  });
+
+  it('student attendance shows only the selected student’s own schedule and status', () => {
+    const html = render('/student/attendance');
+    expect(html).toContain('My attendance');
+    expect(html).toContain('Mathematics 9');
+    expect(html).toContain('Present');
+    expect(html).toContain('English 9');
     expect(html).toContain('Not marked');
   });
 });

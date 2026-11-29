@@ -228,6 +228,20 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 .attendance-option[data-selected].tardy { background: #fef3c7; color: #78350f; border-color: #92400e; }
 .attendance-option[data-selected].absent { background: #fee2e2; color: #991b1b; border-color: #991b1b; }
 .attendance-table td, .attendance-table th { white-space: normal; }
+.student-schedule { list-style: none; padding: 0; margin: 1rem 0; }
+.student-schedule .grade-card h2 { margin: 0; font-size: 1.1rem; }
+.student-schedule .grade-card p { margin: 0.35rem 0; }
+.attendance-status {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.attendance-status.present { background: #dcfce7; color: #14532d; }
+.attendance-status.tardy { background: #fef3c7; color: #78350f; }
+.attendance-status.absent { background: #fee2e2; color: #991b1b; }
+.attendance-status.not-marked { background: #e5e7eb; color: #374151; }
 
 @media (min-width: 800px) {
   .attendance-layout { grid-template-columns: 1.3fr 1fr; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoState } from './demoData';
-import { attendanceRecord, earlierAttendanceAlerts, scheduledClasses } from './selectors';
+import { attendanceRecord, earlierAttendanceAlerts, scheduledClasses, studentAttendanceView } from './selectors';
 import { reducer } from './store';
 
 describe('scheduled attendance', () => {
@@ -49,5 +49,13 @@ describe('scheduled attendance', () => {
       markedByTeacherId: 't2',
     });
     expect(attendanceRecord(next, date, 'math9-rizal', 's1')).toEqual(before);
+  });
+
+  it('returns only the selected student’s attendance records', () => {
+    const state = createDemoState();
+    const maria = studentAttendanceView(state, 's2', date);
+    const math = maria.find((item) => item.cls.id === 'math9-rizal');
+    expect(math?.record).toMatchObject({ studentId: 's2', status: 'absent' });
+    expect(maria.every((item) => item.record === undefined || item.record.studentId === 's2')).toBe(true);
   });
 });
