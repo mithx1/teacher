@@ -1,0 +1,176 @@
+# Development guide
+
+## Prerequisites
+
+- Node 24 (`.nvmrc`)
+- npm
+- Deno 2 for Edge Function tests and type checks
+- Supabase CLI for database tests and local backend development
+
+The prototype works without Deno or Supabase. Those tools are needed only for
+the backend slice and the same checks run in CI.
+
+## Install and run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>. Vite uses hash routes, so direct page links look
+like `http://localhost:5173/#/teacher/classes/math9-rizal`.
+
+## Validation commands
+
+```sh
+npm test
+npm run typecheck
+npm run build
+```
+
+Backend checks used by CI:
+
+```sh
+deno test supabase/functions/_shared/save_score_input_test.ts supabase/functions/_shared/workspace_state_input_test.ts
+deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/workspace-state/index.ts
+supabase start
+supabase test db
+```
+
+If a test depends on a local browser API or a reducer, prefer focused Vitest
+coverage near that module rather than end-to-end test setup. Database
+authorization belongs in `supabase/tests/database`.
+
+## Common change paths
+
+### Change product behavior
+
+1. Read `docs/mvp-scope.md` and the relevant ADR.
+2. Update types and demo data if the state shape changes.
+3. Add or update the reducer action in `src/data/store.tsx`.
+4. Update selectors before presentation logic.
+5. Update `demoStateValidation.ts` if persisted state is affected.
+6. Increment the demo state version and storage key when older saved JSON is no
+   longer valid or intentionally should not be loaded.
+7. Add focused tests near the domain logic.
+
+### Add a screen
+
+Add the page under `src/pages/<role>/` and register its hash route in
+`src/App.tsx`. Use shared components from `src/components` where they already fit.
+Pages should dispatch typed actions and use selectors for derived views instead
+of duplicating filtering or grade calculation.
+
+### Change grading rules
+
+Keep the rule in `src/grading`. It must remain independent of React and
+persistence. Add unit coverage for validation, category reweighting, rounding,
+or transmutation boundaries. Template values still require product verification
+before production use.
+
+### Change production behavior
+
+Keep provider-specific code behind `src/api`. The browser should call a focused
+application operation, not Supabase table or generic CRUD endpoints.
+
+For a new production operation:
+
+1. Define the browser request and response types in `src/api`.
+2. Add a validated Edge Function input helper and unit test.
+3. Resolve the app user in the Edge Function.
+4. Authorize and perform the multi-record change in a PostgreSQL function.
+5. Grant RPC execution only to the required server role.
+6. Add database tests for valid, cross-workspace, wrong-role, and malformed
+   cases.
+7. Test failure behavior in the UI; do not silently report a failed save.
+
+## Supabase development
+
+The repository is configured for Supabase PostgreSQL 17. Migrations are applied
+in filename order. Database seeding is disabled in Supabase config; development
+seed SQL is under `db/dev/` and can be applied deliberately when needed.
+
+### Start locally
+
+```sh
+supabase start
+supabase status
+```
+
+The usual local services are:
+
+| Service | Default local endpoint |
+|---|---|
+| API | `http://127.0.0.1:54321` |
+| Studio | `http://127.0.0.1:54323` |
+| Inbucket email UI | `http://127.0.0.1:54324` |
+| PostgreSQL | `127.0.0.1:54322` |
+
+Use the values from `supabase status` rather than assuming they have not
+changed.
+
+### Run the browser against Supabase
+
+Copy `.env.example` to `.env.local`. Replace the URL and publishable key with
+the local or hosted project's public values. Restart Vite after changing them.
+
+For a hosted development project:
+
+- deploy migrations with the Supabase workflow approved for that project
+- deploy the four Edge Functions
+- configure Auth and CORS/allowed origins
+- provide `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only to Edge Functions
+- never copy the service-role key into a `VITE_*` variable
+
+The allow-list is currently explicit in
+`supabase/functions/_shared/http.ts`: localhost Vite origins and
+`https://mithx1.github.io`. Update it deliberately when the application moves
+to another origin. CORS is not authorization; bearer-token and database checks
+remain required.
+
+### Use the production page
+
+Open `/#/production`.
+
+1. Create a test account and complete the project's confirmation flow.
+2. Sign in.
+3. The backend provisions/maps the application user and first workspace.
+4. Return to a demo route to exercise full snapshot autosave.
+5. Use the relational score tester only after its seed data exists.
+
+The snapshot tester and relational score tester are separate: saving the
+snapshot does not create normalized classes, assessments, or scores.
+
+## State, conflicts, and resets
+
+- `localStorage` key: `gradebook-demo-v3`
+- Auth session: `sessionStorage` key `gradebook-production-auth`
+- Snapshot writes: debounced by 300 ms and serialized
+- Snapshot conflict: compare the server `updatedAt` value and pause saves
+- Reset demo: replaces only the browser state; if database sync is active, that
+  reset state can subsequently become the selected saved copy
+
+Do not clear local storage as a general troubleshooting step without warning a
+developer that their fake prototype edits may be lost.
+
+## Security checklist for production changes
+
+- No service-role key or database credential in frontend code or `VITE_*`
+  variables.
+- Resolve the actor from a verified token; never trust a user or role supplied
+  by the request body.
+- Check workspace, class, enrollment, release, and role rules on the server.
+- Keep score changes and audit entries in one transaction.
+- Add a database test for each invariant.
+- Validate request body size, allowed fields, UUIDs, numeric ranges, and text
+  lengths at the boundary.
+- Preserve student-only and released-only filtering on production read paths.
+- Treat logs and error responses as untrusted: do not expose student data.
+
+## Documentation maintenance
+
+Update `docs/architecture.md` when a boundary, request flow, persistence mode,
+or schema relationship changes. Update an ADR for a material accepted decision;
+do not put policy decisions only in code comments. Keep `README.md` as the
+short entry point rather than a full backend manual.
+
