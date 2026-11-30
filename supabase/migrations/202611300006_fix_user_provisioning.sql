@@ -1,0 +1,91 @@
+begin;
+
+create or replace function provision_confirmed_user(
+    auth_issuer_value text,
+    auth_subject_value text,
+    email_value text,
+    display_name_value text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    app_user app_users%rowtype;
+    v_workspace_id uuid;
+    workspace_name text := coalesce(nullif(trim(display_name_value), ''), email_value) || ' workspace';
+begin
+    if length(trim(auth_issuer_value)) = 0 or length(trim(auth_subject_value)) = 0 then
+        raise exception 'invalid_auth_identity';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended(auth_issuer_value || ':' || auth_subject_value, 0));
+
+    select u.* into app_user
+    from app_users u
+    where u.auth_issuer = auth_issuer_value
+      and u.auth_subject = auth_subject_value;
+    if found then
+        return jsonb_build_object(
+            'id', app_user.id,
+            'displayName', app_user.display_name,
+            'email', app_user.email
+        );
+    end if;
+
+    select u.* into app_user
+    from app_users u
+    where lower(u.email) = lower(email_value);
+    if found then
+        if app_user.auth_subject is not null then
+            raise exception 'email_already_linked';
+        end if;
+        update app_users
+        set auth_issuer = auth_issuer_value,
+            auth_subject = auth_subject_value,
+            display_name = coalesce(nullif(trim(display_name_value), ''), app_user.display_name)
+        where id = app_user.id
+        returning * into app_user;
+    else
+        insert into app_users (
+            email,
+            display_name,
+            auth_issuer,
+            auth_subject
+        )
+        values (
+            lower(email_value),
+            coalesce(nullif(trim(display_name_value), ''), email_value),
+            auth_issuer_value,
+            auth_subject_value
+        )
+        returning * into app_user;
+    end if;
+
+    select w.id into v_workspace_id
+    from workspaces w
+    where w.owner_user_id = app_user.id
+    order by w.created_at
+    limit 1;
+    if v_workspace_id is null then
+        insert into workspaces (name, owner_user_id)
+        values (workspace_name, app_user.id)
+        returning id into v_workspace_id;
+    end if;
+
+    insert into workspace_members (workspace_id, user_id, role)
+    values (v_workspace_id, app_user.id, 'teacher')
+    on conflict (workspace_id, user_id) do update set role = 'teacher';
+
+    return jsonb_build_object(
+        'id', app_user.id,
+        'displayName', app_user.display_name,
+        'email', app_user.email
+    );
+end;
+$$;
+
+revoke all on function provision_confirmed_user(text, text, text, text) from public;
+grant execute on function provision_confirmed_user(text, text, text, text) to service_role;
+
+commit;

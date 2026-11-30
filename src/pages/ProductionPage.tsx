@@ -6,6 +6,7 @@ import {
   productionConnectionConfigured,
   signIn,
   signOut,
+  signUp,
   type AuthSession,
 } from '../api/auth';
 import {
@@ -24,9 +25,11 @@ export function ProductionPage() {
   const [workspaces, setWorkspaces] = useState<ProductionWorkspace[]>([]);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [loadingSession, setLoadingSession] = useState(Boolean(session));
 
   useEffect(() => {
     if (!session) return;
+    setLoadingSession(true);
     void Promise.all([loadProductionProfile(session), loadProductionWorkspaces(session)])
       .then(([nextProfile, nextWorkspaces]) => {
         setProfile(nextProfile);
@@ -34,7 +37,8 @@ export function ProductionPage() {
       })
       .catch((caught: unknown) => {
         setError(errorMessage(caught));
-      });
+      })
+      .finally(() => setLoadingSession(false));
   }, [session]);
 
   if (!productionConnectionConfigured) {
@@ -59,6 +63,7 @@ export function ProductionPage() {
           setError('');
           setSession(await signIn(email, password));
         }}
+        onSignUp={signUp}
       />
     );
   }
@@ -77,6 +82,7 @@ export function ProductionPage() {
           className="react-aria-Button"
           onPress={() => {
             void signOut(session)
+              .catch((caught: unknown) => setError(errorMessage(caught)))
               .finally(() => {
                 setSession(null);
                 setProfile(null);
@@ -90,7 +96,9 @@ export function ProductionPage() {
       </div>
       <Status message={status} />
       {error && <p className="error-text" role="alert">{error}</p>}
-      {workspaces.length === 0 ? (
+      {loadingSession ? (
+        <p>Loading workspace…</p>
+      ) : workspaces.length === 0 ? (
         <p className="warning">No teacher workspaces were returned for this account.</p>
       ) : (
         <WorkspaceTester
@@ -106,21 +114,33 @@ export function ProductionPage() {
 function SignInForm({
   error,
   onSignIn,
+  onSignUp,
 }: {
   error: string;
   onSignIn: (email: string, password: string) => Promise<void>;
+  onSignUp: (displayName: string, email: string, password: string) => Promise<void>;
 }) {
+  const [register, setRegister] = useState(false);
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState(error);
+  const [message, setMessage] = useState('');
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setLocalError('');
+    setMessage('');
     try {
-      await onSignIn(email, password);
+      if (register) {
+        await onSignUp(displayName, email, password);
+        setMessage('Account created. Confirm the email, then sign in.');
+        setRegister(false);
+      } else {
+        await onSignIn(email, password);
+      }
       setPassword('');
     } catch (caught) {
       setLocalError(errorMessage(caught));
@@ -131,13 +151,25 @@ function SignInForm({
 
   return (
     <>
-      <PageHeading sub="Sign in with the development Supabase Auth user.">
+      <PageHeading sub="Sign in or create a development Supabase account.">
         Production connection
       </PageHeading>
       <form className="card production-form" onSubmit={submit}>
+        {register && (
+          <label className="field">
+            Name
+            <input
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              required
+              maxLength={100}
+              autoComplete="name"
+            />
+          </label>
+        )}
         <label className="field">
           Email
-          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="username" />
+          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} autoComplete="username" />
         </label>
         <label className="field">
           Password
@@ -146,12 +178,26 @@ function SignInForm({
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
-            autoComplete="current-password"
+            minLength={6}
+            maxLength={128}
+            autoComplete={register ? 'new-password' : 'current-password'}
           />
         </label>
         {localError && <p className="error-text" role="alert">{localError}</p>}
+        {message && <p className="status">{message}</p>}
         <Button className="react-aria-Button primary" type="submit" isDisabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? 'Working…' : register ? 'Create account' : 'Sign in'}
+        </Button>
+        <Button
+          className="react-aria-Button"
+          type="button"
+          onPress={() => {
+            setRegister((value) => !value);
+            setLocalError('');
+            setMessage('');
+          }}
+        >
+          {register ? 'I already have an account' : 'Create a test account'}
         </Button>
       </form>
     </>
@@ -258,11 +304,11 @@ function WorkspaceTester({
       {!validPoints && <p className="error-text">Enter a number within the assessment range.</p>}
       <label className="field">
         Comment
-        <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} />
+        <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} maxLength={2000} />
       </label>
       <label className="field">
         Change note
-        <input value={note} onChange={(event) => setNote(event.target.value)} />
+        <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />
       </label>
       {error && <p className="error-text" role="alert">{error}</p>}
       <Button

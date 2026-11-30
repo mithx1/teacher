@@ -28,6 +28,7 @@ describe('routes render', () => {
     '/student/attendance',
     '/student/classes/math9-rizal',
     '/principal',
+    '/production',
     '/nope',
   ])('%s', (path) => {
     const html = render(path);

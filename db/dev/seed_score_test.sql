@@ -36,6 +36,9 @@ begin
     insert into workspace_members (workspace_id, user_id, role)
     values (v_workspace_id, v_teacher_id, 'teacher')
     on conflict (workspace_id, user_id) do update set role = excluded.role;
+    insert into workspace_members (workspace_id, user_id, role)
+    values (v_workspace_id, v_student_id, 'student')
+    on conflict (workspace_id, user_id) do update set role = excluded.role;
 
     select id into v_school_year_id
     from school_years

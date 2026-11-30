@@ -1,4 +1,4 @@
-import type { AuthSession } from './auth';
+import { refreshAuthSession, type AuthSession } from './auth';
 
 export interface ProductionProfile {
   id: string;
@@ -52,6 +52,7 @@ async function request<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
+  await refreshAuthSession(session);
   const response = await fetch(endpoint(path), {
     ...init,
     headers: {

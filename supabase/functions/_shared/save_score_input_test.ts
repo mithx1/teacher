@@ -50,3 +50,25 @@ Deno.test('rejects malformed or non-finite scores', () => {
     assert(!isSaveScoreInput(input), 'expected malformed input to be rejected');
   }
 });
+
+Deno.test('rejects oversized text fields', () => {
+  assert(
+    !isSaveScoreInput({
+      assessmentId: 'assessment-id',
+      studentUserId: 'student-id',
+      points: 10,
+      comment: 'x'.repeat(2001),
+    }),
+    'expected an oversized comment to be rejected',
+  );
+  assert(
+    !isSaveScoreInput({
+      assessmentId: 'assessment-id',
+      studentUserId: 'student-id',
+      points: 10,
+      comment: '',
+      note: 'x'.repeat(501),
+    }),
+    'expected an oversized note to be rejected',
+  );
+});

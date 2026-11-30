@@ -19,6 +19,10 @@ export const isSaveScoreInput = (value: unknown): value is SaveScoreInput => {
       typeof input.points === 'number' && Number.isFinite(input.points)
     ) &&
     typeof input.comment === 'string' &&
-    (input.note === undefined || typeof input.note === 'string')
+    input.comment.length <= 2000 &&
+    (
+      input.note === undefined ||
+      typeof input.note === 'string' && input.note.length <= 500
+    )
   );
 };

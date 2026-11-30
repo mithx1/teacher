@@ -1,5 +1,6 @@
 export interface AuthSession {
   accessToken: string;
+  refreshToken: string;
   expiresAt: number;
 }
 
@@ -15,19 +16,25 @@ const requireConfiguration = () => {
 };
 
 export function loadAuthSession(): AuthSession | null {
+  if (typeof sessionStorage === 'undefined') return null;
   const raw = sessionStorage.getItem(SESSION_KEY);
   if (!raw) return null;
   try {
     const session = JSON.parse(raw) as Partial<AuthSession>;
     if (
       typeof session.accessToken !== 'string' ||
+      typeof session.refreshToken !== 'string' ||
       typeof session.expiresAt !== 'number' ||
-      session.expiresAt <= Date.now()
+      !session.refreshToken
     ) {
       sessionStorage.removeItem(SESSION_KEY);
       return null;
     }
-    return { accessToken: session.accessToken, expiresAt: session.expiresAt };
+    return {
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      expiresAt: session.expiresAt,
+    };
   } catch {
     sessionStorage.removeItem(SESSION_KEY);
     return null;
@@ -48,30 +55,102 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
 
   const result = await response.json() as {
     access_token?: string;
+    refresh_token?: string;
     expires_in?: number;
   };
-  if (!result.access_token || typeof result.expires_in !== 'number') {
+  if (
+    !result.access_token ||
+    !result.refresh_token ||
+    typeof result.expires_in !== 'number'
+  ) {
     throw new Error('The authentication service returned an invalid response.');
   }
   const session = {
     accessToken: result.access_token,
+    refreshToken: result.refresh_token,
     expiresAt: Date.now() + result.expires_in * 1000,
   };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   return session;
 }
 
-export async function signOut(session: AuthSession): Promise<void> {
+export async function signUp(
+  displayName: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  if (displayName.trim().length === 0 || displayName.length > 100) {
+    throw new Error('Enter a name of at most 100 characters.');
+  }
+  if (email.length > 320 || password.length > 128) {
+    throw new Error('Email or password is too long.');
+  }
   const config = requireConfiguration();
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/logout`, {
+  const response = await fetch(`${config.supabaseUrl}/auth/v1/signup`, {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
-      authorization: `Bearer ${session.accessToken}`,
+      'content-type': 'application/json',
     },
+    body: JSON.stringify({
+      email,
+      password,
+      data: { full_name: displayName },
+    }),
   });
-  sessionStorage.removeItem(SESSION_KEY);
-  if (!response.ok) throw new Error('The server could not complete sign-out.');
+  if (!response.ok) throw new Error('Sign-up failed. Use a different email or check the password.');
+}
+
+export async function refreshAuthSession(session: AuthSession): Promise<AuthSession> {
+  if (session.expiresAt - Date.now() > 60_000) return session;
+  const config = requireConfiguration();
+  const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: {
+      apikey: config.publishableKey,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ refresh_token: session.refreshToken }),
+  });
+  if (!response.ok) {
+    sessionStorage.removeItem(SESSION_KEY);
+    throw new Error('Your session expired. Sign in again.');
+  }
+  const result = await response.json() as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  if (
+    !result.access_token ||
+    !result.refresh_token ||
+    typeof result.expires_in !== 'number'
+  ) {
+    sessionStorage.removeItem(SESSION_KEY);
+    throw new Error('The authentication service returned an invalid response.');
+  }
+  session.accessToken = result.access_token;
+  session.refreshToken = result.refresh_token;
+  session.expiresAt = Date.now() + result.expires_in * 1000;
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  return session;
+}
+
+export async function signOut(session: AuthSession): Promise<void> {
+  const config = requireConfiguration();
+  try {
+    await refreshAuthSession(session);
+    const response = await fetch(`${config.supabaseUrl}/auth/v1/logout`, {
+      method: 'POST',
+      headers: {
+        apikey: config.publishableKey,
+        authorization: `Bearer ${session.accessToken}`,
+      },
+    });
+    if (!response.ok) throw new Error('The server could not complete sign-out.');
+  } finally {
+    sessionStorage.removeItem(SESSION_KEY);
+  }
 }
 
 export const productionConnectionConfigured = Boolean(supabaseUrl && publishableKey);

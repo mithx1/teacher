@@ -22,7 +22,12 @@ export async function resolveAppUser(
   });
   if (!authUserResponse.ok) return json({ error: 'invalid_session' }, { status: 401, headers });
 
-  const authUser = await authUserResponse.json() as { id?: string };
+  const authUser = await authUserResponse.json() as {
+    id?: string;
+    email?: string;
+    email_confirmed_at?: string | null;
+    user_metadata?: { full_name?: string };
+  };
   if (!authUser.id) return json({ error: 'invalid_session' }, { status: 401, headers });
 
   const profileUrl = new URL(`${supabaseUrl}/rest/v1/app_users`);
@@ -42,11 +47,50 @@ export async function resolveAppUser(
     return json({ error: 'profile_lookup_failed' }, { status: 502, headers });
   }
 
-  const profiles = await profileResponse.json() as Array<{
+  let profiles = await profileResponse.json() as Array<{
     id: string;
     display_name: string;
     email: string;
   }>;
+  if (profiles.length === 0) {
+    if (!authUser.email || !authUser.email_confirmed_at) {
+      return json({ error: 'email_confirmation_required' }, { status: 403, headers });
+    }
+    const provisionResponse = await fetch(
+      `${supabaseUrl}/rest/v1/rpc/provision_confirmed_user`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: serviceRoleKey,
+          authorization: `Bearer ${serviceRoleKey}`,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({
+          auth_issuer_value: `${supabaseUrl}/auth/v1`,
+          auth_subject_value: authUser.id,
+          email_value: authUser.email,
+          display_name_value: authUser.user_metadata?.full_name ?? authUser.email,
+        }),
+      },
+    );
+    if (!provisionResponse.ok) {
+      console.error('Failed to provision application user', provisionResponse.status);
+      return json({ error: 'profile_provisioning_failed' }, { status: 502, headers });
+    }
+    const provisioned = await provisionResponse.json() as {
+      id?: string;
+      displayName?: string;
+      email?: string;
+    };
+    if (provisioned.id && provisioned.displayName && provisioned.email) {
+      profiles = [{
+        id: provisioned.id,
+        display_name: provisioned.displayName,
+        email: provisioned.email,
+      }];
+    }
+  }
   if (profiles.length !== 1) {
     return json({ error: 'application_profile_not_found' }, { status: 403, headers });
   }
