@@ -1,5 +1,5 @@
 // Fake sample data. All names and emails are invented; example.com is a reserved domain.
-import type { Assessment, ClassRoom, DemoState, Score, Student, Teacher } from './types';
+import type { Assessment, BehaviorReferral, ClassRoom, DemoState, Score, Student, Teacher } from './types';
 import { attendanceKey, scoreKey } from './types';
 
 const teachers: Teacher[] = [
@@ -119,9 +119,49 @@ students.forEach((student) => {
   };
 });
 
+const behaviorReferrals: BehaviorReferral[] = [
+  {
+    id: 'br-1',
+    studentId: 's3',
+    classId: 'math9-rizal',
+    reportingTeacherId: 't1',
+    occurredAt: '2026-11-27T00:40:00.000Z',
+    category: 'Disruption',
+    location: 'Room 204',
+    description: 'Repeatedly interrupted the lesson after two reminders and distracted nearby students.',
+    immediateAction: 'Moved the student closer to the front and spoke with them after class.',
+    stage: 'principal_review',
+    createdAt: '2026-11-27T01:05:00.000Z',
+    updatedAt: '2026-11-27T02:10:00.000Z',
+    guardianContactedAt: null,
+    events: [
+      {
+        id: 'bre-1',
+        occurredAt: '2026-11-27T01:05:00.000Z',
+        actorRole: 'teacher',
+        actorId: 't1',
+        fromStage: null,
+        toStage: 'reported',
+        note: 'Referral submitted to the principal.',
+        guardianContacted: false,
+      },
+      {
+        id: 'bre-2',
+        occurredAt: '2026-11-27T02:10:00.000Z',
+        actorRole: 'principal',
+        actorId: 'principal-1',
+        fromStage: 'reported',
+        toStage: 'principal_review',
+        note: 'Reviewing the incident and speaking with the student.',
+        guardianContacted: false,
+      },
+    ],
+  },
+];
+
 export function createDemoState(): DemoState {
   return {
-    version: 2,
+    version: 3,
     role: 'teacher',
     activeTeacherId: 't2',
     viewAsStudentId: 's1',
@@ -133,5 +173,6 @@ export function createDemoState(): DemoState {
     // Juan has seen Quiz 1 (before the correction) and Quiz 2, but not the task, so the demo shows "Updated" and "New".
     seen: { s1: { 'm-quiz1': day(4), 'm-quiz2': day(11), 'e-ww1': day(6), 'e-pt1': day(14) } },
     attendance: structuredClone(attendance),
+    behaviorReferrals: structuredClone(behaviorReferrals),
   };
 }

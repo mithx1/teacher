@@ -18,3 +18,4 @@ Lightweight MADR-style records. An ADR becomes Accepted only once the decision i
 | [ADR-012](0012-frontend-react-typescript.md) | Frontend is React with TypeScript | Accepted | 2026-11-21 |
 | [ADR-013](0013-prototype-plan.md) | Clickable prototype with fake data, hosted as a static site | Accepted | 2026-11-21 |
 | [ADR-014](0014-scheduled-period-attendance.md) | Attendance is recorded per scheduled class period and shared between teachers | Accepted for the prototype; production authorization remains open | 2026-11-30 |
+| [ADR-015](0015-behavior-office-referrals.md) | Behavior and office referrals use an auditable principal workflow in the prototype | Accepted for the prototype; production authorization remains open | 2026-11-30 |

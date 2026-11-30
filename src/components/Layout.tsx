@@ -9,7 +9,11 @@ export function Layout() {
   const { state, dispatch } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const role: Role = location.pathname.startsWith('/student') ? 'student' : 'teacher';
+  const role: Role = location.pathname.startsWith('/student')
+    ? 'student'
+    : location.pathname.startsWith('/principal')
+      ? 'principal'
+      : 'teacher';
   const mainRef = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
 
@@ -25,7 +29,7 @@ export function Layout() {
   const switchRole = (value: string) => {
     const next = value as Role;
     dispatch({ type: 'setRole', role: next });
-    navigate(next === 'teacher' ? '/teacher' : '/student');
+    navigate(next === 'principal' ? '/principal' : next === 'teacher' ? '/teacher' : '/student');
   };
 
   const reset = () => {
@@ -65,6 +69,7 @@ export function Layout() {
             <Label>View as</Label>
             <div className="segmented">
               <Radio value="teacher">Teacher</Radio>
+              <Radio value="principal">Principal</Radio>
               <Radio value="student">Student</Radio>
             </div>
           </RadioGroup>

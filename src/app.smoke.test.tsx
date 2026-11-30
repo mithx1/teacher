@@ -18,6 +18,7 @@ const render = (path: string) =>
 describe('routes render', () => {
   it.each([
     '/teacher',
+    '/teacher/behavior',
     '/teacher/classes/math9-rizal',
     '/teacher/classes/math9-rizal/assessments/m-quiz1',
     '/teacher/classes/math9-rizal/attendance',
@@ -26,6 +27,7 @@ describe('routes render', () => {
     '/student',
     '/student/attendance',
     '/student/classes/math9-rizal',
+    '/principal',
     '/nope',
   ])('%s', (path) => {
     const html = render(path);
@@ -67,5 +69,16 @@ describe('routes render', () => {
     expect(html).toContain('Present');
     expect(html).toContain('English 9');
     expect(html).toContain('Not marked');
+  });
+
+  it('shows the behavior referral workflow to teachers and the principal', () => {
+    const teacherHtml = render('/teacher/behavior');
+    expect(teacherHtml).toContain('Behavior / office referral');
+    expect(teacherHtml).toContain('Add a report');
+
+    const principalHtml = render('/principal');
+    expect(principalHtml).toContain('Behavior referrals');
+    expect(principalHtml).toContain('Principal action');
+    expect(principalHtml).toContain('Current document and progress history');
   });
 });

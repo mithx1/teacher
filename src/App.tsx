@@ -7,6 +7,8 @@ import { ClassPage } from './pages/teacher/ClassPage';
 import { RosterPage } from './pages/teacher/RosterPage';
 import { SchemePage } from './pages/teacher/SchemePage';
 import { TeacherHome } from './pages/teacher/TeacherHome';
+import { TeacherBehaviorPage } from './pages/teacher/BehaviorPage';
+import { PrincipalBehaviorPage } from './pages/principal/BehaviorPage';
 import { StudentClassPage } from './pages/student/StudentClassPage';
 import { StudentAttendancePage } from './pages/student/StudentAttendancePage';
 import { StudentHome } from './pages/student/StudentHome';
@@ -31,6 +33,7 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="teacher" element={<TeacherHome />} />
+        <Route path="teacher/behavior" element={<TeacherBehaviorPage />} />
         <Route path="teacher/classes/:classId" element={<ClassPage />} />
         <Route path="teacher/classes/:classId/attendance" element={<AttendancePage />} />
         <Route path="teacher/classes/:classId/assessments/:assessmentId" element={<AssessmentPage />} />
@@ -39,6 +42,7 @@ export function AppRoutes() {
         <Route path="student" element={<StudentHome />} />
         <Route path="student/attendance" element={<StudentAttendancePage />} />
         <Route path="student/classes/:classId" element={<StudentClassPage />} />
+        <Route path="principal" element={<PrincipalBehaviorPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

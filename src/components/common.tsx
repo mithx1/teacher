@@ -28,6 +28,7 @@ export function ClassNav({ classId }: { classId: string }) {
         Gradebook
       </NavLink>
       <NavLink to={`${base}/attendance`}>Attendance</NavLink>
+      <NavLink to="/teacher/behavior">Behavior referrals</NavLink>
       <NavLink to={`${base}/roster`}>Roster</NavLink>
       <NavLink to={`${base}/scheme`}>Grading scheme</NavLink>
     </nav>

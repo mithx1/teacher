@@ -136,6 +136,12 @@ select, .react-aria-Input, .react-aria-TextArea, input, textarea {
 .card p { margin: 0.35rem 0; }
 .category-block { margin: 0.75rem 0; }
 .category-block h3 { margin-top: 0; }
+.referral-shortcut, .principal-summary {
+  display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; justify-content: space-between;
+  background: #eef2ff; border: 1px solid #a5b4fc; border-radius: var(--radius); padding: 1rem; margin: 1rem 0;
+}
+.referral-shortcut h2, .principal-summary p { margin: 0; }
+.principal-summary .muted { max-width: 680px; }
 
 .assessment-list, .score-list, .result-list { list-style: none; padding: 0; margin: 0; }
 .assessment-list li {
@@ -242,6 +248,36 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 .attendance-status.tardy { background: #fef3c7; color: #78350f; }
 .attendance-status.absent { background: #fee2e2; color: #991b1b; }
 .attendance-status.not-marked { background: #e5e7eb; color: #374151; }
+
+/* Behavior referrals */
+.form-card, .referral-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem;
+}
+.referral-form { display: grid; gap: 0.5rem 1rem; }
+.referral-form .field-wide { grid-column: 1 / -1; }
+.referral-list { display: grid; gap: 1rem; margin-top: 0.75rem; }
+.referral-card h2, .referral-card h3 { margin-top: 0; }
+.referral-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem;
+  margin: 0.75rem 0; padding: 0.75rem; background: #f3f4f6; border-radius: 8px;
+}
+.referral-summary div { min-width: 0; }
+.referral-summary dt { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.referral-summary dd { margin: 0; }
+.referral-timeline { list-style: none; padding: 0 0 0 1rem; margin: 0.75rem 0; border-left: 3px solid #c9ced8; }
+.referral-timeline li { position: relative; padding: 0 0 1rem 0.75rem; }
+.referral-timeline li::before {
+  content: ''; position: absolute; width: 0.75rem; height: 0.75rem; left: -1.45rem; top: 0.35rem;
+  border-radius: 50%; background: var(--primary);
+}
+.referral-timeline p { margin: 0.25rem 0; }
+.principal-action { border-top: 1px solid var(--border); padding-top: 0.75rem; margin-top: 0.75rem; }
+.checkbox-field { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.75rem 0; font-weight: 600; }
+.checkbox-field input { min-height: auto; margin-top: 0.25rem; }
+
+@media (min-width: 700px) {
+  .referral-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 @media (min-width: 800px) {
   .attendance-layout { grid-template-columns: 1.3fr 1fr; }

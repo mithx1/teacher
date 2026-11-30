@@ -1,8 +1,14 @@
 // Prototype data model. Mirrors the intended MVP entities (ADR-004–ADR-010),
 // but lives only in the browser (ADR-013).
 
-export type Role = 'teacher' | 'student';
+export type Role = 'teacher' | 'student' | 'principal';
 export type AttendanceStatus = 'present' | 'tardy' | 'absent';
+export type BehaviorReferralStage =
+  | 'reported'
+  | 'principal_review'
+  | 'action_in_progress'
+  | 'resolved'
+  | 'closed';
 
 export interface Teacher {
   id: string;
@@ -76,8 +82,36 @@ export interface AttendanceRecord {
   updatedAt: string;
 }
 
+export interface BehaviorReferralEvent {
+  id: string;
+  occurredAt: string;
+  actorRole: 'teacher' | 'principal';
+  actorId: string;
+  fromStage: BehaviorReferralStage | null;
+  toStage: BehaviorReferralStage;
+  note: string;
+  guardianContacted: boolean;
+}
+
+export interface BehaviorReferral {
+  id: string;
+  studentId: string;
+  classId: string;
+  reportingTeacherId: string;
+  occurredAt: string;
+  category: string;
+  location: string;
+  description: string;
+  immediateAction: string;
+  stage: BehaviorReferralStage;
+  createdAt: string;
+  updatedAt: string;
+  guardianContactedAt: string | null;
+  events: BehaviorReferralEvent[];
+}
+
 export interface DemoState {
-  version: 2;
+  version: 3;
   role: Role;
   /** Which teacher the school-level prototype is currently simulating. */
   activeTeacherId: string;
@@ -93,6 +127,7 @@ export interface DemoState {
   seen: Record<string, Record<string, string>>;
   /** Keyed by `${date}:${classId}:${studentId}`. */
   attendance: Record<string, AttendanceRecord>;
+  behaviorReferrals: BehaviorReferral[];
 }
 
 export const scoreKey = (assessmentId: string, studentId: string) => `${assessmentId}:${studentId}`;

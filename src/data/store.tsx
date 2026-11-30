@@ -2,11 +2,11 @@
 // In the MVP this is replaced by a server API that enforces the same rules.
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 import { createDemoState } from './demoData';
-import type { Assessment, DemoState, Role, Student } from './types';
+import type { Assessment, BehaviorReferral, BehaviorReferralStage, DemoState, Role, Student } from './types';
 import { attendanceKey, scoreKey } from './types';
 import type { AttendanceStatus } from './types';
 
-const STORAGE_KEY = 'gradebook-demo-v2';
+const STORAGE_KEY = 'gradebook-demo-v3';
 
 export type Action =
   | { type: 'setRole'; role: Role }
@@ -20,6 +20,19 @@ export type Action =
   | { type: 'markSeen'; studentId: string; assessmentIds: string[] }
   | { type: 'setAttendance'; date: string; classId: string; studentId: string; status: AttendanceStatus }
   | { type: 'setAllAttendance'; date: string; classId: string; studentIds: string[]; status: AttendanceStatus }
+  | {
+      type: 'addBehaviorReferral';
+      referral: Omit<
+        BehaviorReferral,
+        'id' | 'stage' | 'createdAt' | 'updatedAt' | 'guardianContactedAt' | 'events'
+      >;
+    }
+  | {
+      type: 'advanceBehaviorReferral';
+      referralId: string;
+      note: string;
+      guardianContacted?: boolean;
+    }
   | { type: 'reset' };
 
 const now = () => new Date().toISOString();
@@ -118,6 +131,73 @@ export function reducer(state: DemoState, action: Action): DemoState {
       }
       return { ...state, attendance };
     }
+    case 'addBehaviorReferral': {
+      const t = now();
+      const id = newId('br');
+      const referral: BehaviorReferral = {
+        ...action.referral,
+        id,
+        stage: 'reported',
+        createdAt: t,
+        updatedAt: t,
+        guardianContactedAt: null,
+        events: [
+          {
+            id: newId('bre'),
+            occurredAt: t,
+            actorRole: 'teacher',
+            actorId: action.referral.reportingTeacherId,
+            fromStage: null,
+            toStage: 'reported',
+            note: 'Referral submitted to the principal.',
+            guardianContacted: false,
+          },
+        ],
+      };
+      return { ...state, behaviorReferrals: [referral, ...state.behaviorReferrals] };
+    }
+    case 'advanceBehaviorReferral': {
+      const referral = state.behaviorReferrals.find((item) => item.id === action.referralId);
+      if (!referral || !action.note.trim()) return state;
+      const nextStages: Record<BehaviorReferralStage, BehaviorReferralStage | null> = {
+        reported: 'principal_review',
+        principal_review: 'action_in_progress',
+        action_in_progress: 'resolved',
+        resolved: 'closed',
+        closed: null,
+      };
+      const nextStage = nextStages[referral.stage];
+      if (!nextStage) return state;
+      const t = now();
+      const guardianContacted = Boolean(action.guardianContacted);
+      return {
+        ...state,
+        behaviorReferrals: state.behaviorReferrals.map((item) =>
+          item.id === referral.id
+            ? {
+                ...item,
+                stage: nextStage,
+                updatedAt: t,
+                guardianContactedAt:
+                  guardianContacted || item.guardianContactedAt ? item.guardianContactedAt ?? t : null,
+                events: [
+                  ...item.events,
+                  {
+                    id: newId('bre'),
+                    occurredAt: t,
+                    actorRole: 'principal',
+                    actorId: 'principal-1',
+                    fromStage: item.stage,
+                    toStage: nextStage,
+                    note: action.note.trim(),
+                    guardianContacted,
+                  },
+                ],
+              }
+            : item,
+        ),
+      };
+    }
     case 'reset':
       return createDemoState();
   }
@@ -128,7 +208,7 @@ function load(): DemoState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DemoState;
-      if (parsed.version === 2) return parsed;
+      if (parsed.version === 3) return parsed;
     }
   } catch {
     // Corrupt or unavailable storage: fall back to fresh demo data.

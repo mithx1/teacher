@@ -9,6 +9,17 @@ export function TeacherHome() {
   return (
     <>
       <PageHeading sub="School year 2026–2027">My classes</PageHeading>
+      <section className="referral-shortcut" aria-labelledby="referrals-h">
+        <div>
+          <h2 id="referrals-h">Behavior and office referrals</h2>
+          <p className="muted">
+            Submit a report to the principal and follow only the cases you created.
+          </p>
+        </div>
+        <Link to="/teacher/behavior" className="react-aria-Button primary">
+          View or add referral
+        </Link>
+      </section>
       <ul className="cards">
         {state.classes.map((c) => {
           const drafts = state.assessments.filter((a) => a.classId === c.id && !a.releasedAt).length;
