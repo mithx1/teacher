@@ -13,6 +13,7 @@ import { StudentClassPage } from './pages/student/StudentClassPage';
 import { StudentAttendancePage } from './pages/student/StudentAttendancePage';
 import { StudentHome } from './pages/student/StudentHome';
 import { NotFound } from './pages/NotFound';
+import { ProductionPage } from './pages/ProductionPage';
 
 function Home() {
   const { state } = useStore();
@@ -32,6 +33,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="production" element={<ProductionPage />} />
         <Route path="teacher" element={<TeacherHome />} />
         <Route path="teacher/behavior" element={<TeacherBehaviorPage />} />
         <Route path="teacher/classes/:classId" element={<ClassPage />} />

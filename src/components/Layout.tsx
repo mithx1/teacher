@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Button, Label, Radio, RadioGroup } from 'react-aria-components';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useStore } from '../data/store';
 import { fullName } from '../data/selectors';
 import type { Role } from '../data/types';
@@ -64,6 +64,9 @@ export function Layout() {
         <Button className="react-aria-Button small" onPress={reset}>
           Reset demo
         </Button>
+        <Link className="small-text" to="/production">
+          Test production database
+        </Link>
       </div>
       <header className="app-header">
         <p className="brand">

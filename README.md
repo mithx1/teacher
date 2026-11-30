@@ -39,6 +39,24 @@ npm run build    # type-check + production build into dist/
 
 Pushing to `main` runs the tests and deploys to GitHub Pages through GitHub Actions.
 
+## Production connection development slice
+
+The repository also contains an optional, development-only connection to Supabase:
+
+- `db/migrations/`: versioned PostgreSQL migrations
+- `db/dev/`: development seed scripts
+- `supabase/functions/`: protected backend functions
+- `#/production`: browser sign-in and one-score save test
+
+Copy `.env.example` to `.env.local` and fill in the public Supabase URL and
+publishable key. Never put the database password or service-role key in frontend
+environment files. GitHub Pages receives the same public values through repository
+Actions variables; the publishable key is intentionally exposed to browser code.
+
+The production flow uses Supabase Auth only for identity. Gradebook data is read and
+written through the Edge Functions, which verify the session and resolve the
+application user before calling PostgreSQL functions.
+
 ## Project docs
 
 - [AI assistant guidance](AGENTS.md)

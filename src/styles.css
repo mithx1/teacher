@@ -178,6 +178,9 @@ tbody th { font-weight: 600; }
 
 .warning { background: #fff4d6; border-left: 4px solid #b45309; padding: 0.75rem 1rem; border-radius: 6px; }
 .note { background: #eef2ff; border-left: 4px solid var(--primary); padding: 0.5rem 0.75rem; border-radius: 6px; }
+.production-profile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 0; }
+.production-profile p { margin: 0; }
+.production-form { max-width: 640px; }
 details { margin: 0.75rem 0; }
 summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 32px; }
 
