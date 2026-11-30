@@ -6,7 +6,7 @@ import { fullName } from '../data/selectors';
 import type { Role } from '../data/types';
 
 export function Layout() {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, storageError } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
   const role: Role = location.pathname.startsWith('/student')
@@ -56,6 +56,11 @@ export function Layout() {
           <strong>Demo with fake data.</strong> Don't enter real student information. Changes are saved only in this
           browser.
         </span>
+        {storageError && (
+          <span className="warning">
+            <strong>Changes are not saved.</strong> Browser storage is blocked or full; reload will lose changes.
+          </span>
+        )}
         <Button className="react-aria-Button small" onPress={reset}>
           Reset demo
         </Button>

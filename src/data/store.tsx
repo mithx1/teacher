@@ -1,9 +1,10 @@
 // In-browser store for the prototype: React context + reducer, persisted to localStorage.
 // In the MVP this is replaced by a server API that enforces the same rules.
-import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from 'react';
 import { createDemoState } from './demoData';
 import type { Assessment, BehaviorReferral, BehaviorReferralStage, DemoState, Role, Student } from './types';
 import { attendanceKey, scoreKey } from './types';
+import { TEMPLATES } from '../grading/templates';
 import type { AttendanceStatus } from './types';
 
 const STORAGE_KEY = 'gradebook-demo-v3';
@@ -217,12 +218,81 @@ export function reducer(state: DemoState, action: Action): DemoState {
   }
 }
 
+export function isValidDemoState(value: unknown): value is DemoState {
+  if (!value || typeof value !== 'object') return false;
+  const state = value as Partial<DemoState>;
+  if (
+    state.version !== 3 ||
+    !['teacher', 'student', 'principal'].includes(state.role as string) ||
+    typeof state.activeTeacherId !== 'string' ||
+    typeof state.viewAsStudentId !== 'string'
+  ) return false;
+  if (
+    !Array.isArray(state.students) ||
+    !Array.isArray(state.classes) ||
+    !Array.isArray(state.assessments) ||
+    !Array.isArray(state.teachers) ||
+    !Array.isArray(state.behaviorReferrals) ||
+    !state.scores || typeof state.scores !== 'object' ||
+    !state.seen || typeof state.seen !== 'object' ||
+    !state.attendance || typeof state.attendance !== 'object'
+  ) return false;
+  return (
+    state.students.every((student) =>
+      typeof student?.id === 'string' &&
+      typeof student?.firstName === 'string' &&
+      typeof student?.lastName === 'string' &&
+      typeof student?.email === 'string' &&
+      (student?.status === 'active' || student?.status === 'invited')
+    ) &&
+    state.classes.every((cls) =>
+      typeof cls?.id === 'string' &&
+      typeof cls?.subject === 'string' &&
+      typeof cls?.section === 'string' &&
+      typeof cls?.schoolYear === 'string' &&
+      typeof cls?.schemeId === 'string' &&
+      TEMPLATES.some((template) => template.id === cls.schemeId) &&
+      typeof cls?.autoRelease === 'boolean' &&
+      typeof cls?.teacherId === 'string' &&
+      typeof cls?.room === 'string' &&
+      cls.studentIds.every((id: unknown) => typeof id === 'string') &&
+      cls.periods.every((period) =>
+        typeof period?.id === 'string' &&
+        typeof period?.name === 'string'
+      ) &&
+      cls.schedules.every((schedule) =>
+        typeof schedule?.weekday === 'number' &&
+        typeof schedule?.startTime === 'string' &&
+        typeof schedule?.endTime === 'string'
+      )
+    ) &&
+    state.assessments.every((assessment) =>
+      typeof assessment?.id === 'string' &&
+      typeof assessment?.classId === 'string' &&
+      typeof assessment?.periodId === 'string' &&
+      typeof assessment?.title === 'string' &&
+      typeof assessment?.categoryId === 'string' &&
+      typeof assessment?.maxPoints === 'number' &&
+      typeof assessment?.createdAt === 'string' &&
+      (typeof assessment?.releasedAt === 'string' || assessment?.releasedAt === null)
+    ) &&
+    state.teachers.every((teacher) =>
+      typeof teacher?.id === 'string' &&
+      typeof teacher?.name === 'string'
+    ) &&
+    state.behaviorReferrals.every((referral) =>
+      typeof referral?.id === 'string' &&
+      Array.isArray(referral?.events)
+    )
+  );
+}
+
 function load(): DemoState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as DemoState;
-      if (parsed.version === 3) return parsed;
+      const parsed: unknown = JSON.parse(raw);
+      if (isValidDemoState(parsed)) return parsed;
     }
   } catch {
     // Corrupt or unavailable storage: fall back to fresh demo data.
@@ -230,18 +300,35 @@ function load(): DemoState {
   return createDemoState();
 }
 
-const StoreContext = createContext<{ state: DemoState; dispatch: (a: Action) => void } | null>(null);
+const StoreContext = createContext<{
+  state: DemoState;
+  dispatch: (a: Action) => void;
+  storageError: boolean;
+} | null>(null);
+
+export function persistDemoState(
+  state: DemoState,
+  storage: Pick<Storage, 'setItem'> = localStorage,
+): boolean {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, load);
+  const [storageError, setStorageError] = useState(false);
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Storage full or blocked; the demo still works for this session.
-    }
+    setStorageError(!persistDemoState(state));
   }, [state]);
-  return <StoreContext.Provider value={{ state, dispatch }}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider value={{ state, dispatch, storageError }}>
+      {children}
+    </StoreContext.Provider>
+  );
 }
 
 export function useStore() {
