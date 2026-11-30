@@ -2,14 +2,14 @@
 :root {
   --text: #1a1d29;
   --muted: #4b5262;
-  --bg: #f6f7f9;
+  --bg: #f4f6fa;
   --surface: #ffffff;
   --border: #c9ced8;
   --primary: #1d4ed8;
   --primary-dark: #1e3a8a;
   --focus: #b45309;
   --error: #b91c1c;
-  --radius: 10px;
+  --radius: 12px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--text);
@@ -17,9 +17,9 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { min-width: 320px; margin: 0; -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { line-height: 1.25; }
-h1 { font-size: 1.6rem; margin: 0.25rem 0; }
+h1 { font-size: clamp(1.75rem, 3vw, 2.15rem); margin: 0.25rem 0; letter-spacing: -0.025em; }
 h2 { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
 h3 { font-size: 1.05rem; margin: 1rem 0 0.25rem; }
 a { color: var(--primary); }
@@ -45,12 +45,15 @@ h1:focus, main:focus { outline: none; }
 
 /* Banner and header */
 .demo-banner {
-  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between;
-  background: #fff4d6; border-bottom: 2px solid #b45309; padding: 0.5rem 1rem; font-size: 0.9rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; justify-content: space-between;
+  background: #fff7e3; border-bottom: 1px solid #d97706; padding: 0.65rem 1rem; font-size: 0.9rem;
 }
+.demo-banner > span:first-child { flex: 1 1 560px; }
+.demo-actions { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
 .app-header {
-  display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; justify-content: space-between;
-  background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.5rem 1rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between;
+  background: rgb(255 255 255 / 0.96); border-bottom: 1px solid var(--border); padding: 0.75rem 1rem;
+  box-shadow: 0 1px 0 rgb(15 23 42 / 0.03);
 }
 .brand { font-weight: 700; font-size: 1.15rem; margin: 0; }
 .brand-tag { font-weight: 500; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-left: 0.25rem; }
@@ -64,7 +67,7 @@ h1:focus, main:focus { outline: none; }
 .segmented .react-aria-Radio[data-focus-visible] { outline-offset: -3px; }
 .student-picker { display: flex; align-items: center; gap: 0.5rem; }
 
-main { max-width: 960px; margin: 0 auto; padding: 1rem; }
+main { max-width: 1080px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 
 /* Controls */
 select, .react-aria-Input, .react-aria-TextArea, input, textarea {
@@ -81,14 +84,19 @@ select, .react-aria-Input, .react-aria-TextArea, input, textarea {
 .field-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
 .react-aria-Button {
-  font: inherit; min-height: 44px; padding: 0 1rem; border-radius: 8px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  font: inherit; line-height: 1.2; min-height: 44px; padding: 0.65rem 1rem; border-radius: 8px; cursor: pointer;
   border: 1px solid var(--primary); background: var(--surface); color: var(--primary); font-weight: 600;
+  text-align: center; text-decoration: none; white-space: nowrap;
+  transition: background-color 120ms, border-color 120ms, box-shadow 120ms, color 120ms, transform 120ms;
 }
-.react-aria-Button[data-hovered] { background: #eef2ff; }
-.react-aria-Button.primary { background: var(--primary); color: #fff; }
+.react-aria-Button:hover { color: var(--primary-dark); }
+.react-aria-Button[data-hovered] { background: #eef2ff; border-color: var(--primary-dark); }
+.react-aria-Button.primary { background: var(--primary); color: #fff; box-shadow: 0 2px 5px rgb(29 78 216 / 0.2); }
+.react-aria-Button.primary:hover { color: #fff; }
 .react-aria-Button.primary[data-hovered] { background: var(--primary-dark); }
 .react-aria-Button[data-disabled] { opacity: 0.55; cursor: not-allowed; }
-.react-aria-Button.small { min-height: 36px; padding: 0 0.75rem; font-size: 0.9rem; }
+.react-aria-Button.small { min-height: 36px; padding: 0.45rem 0.75rem; font-size: 0.9rem; }
 .demo-banner .react-aria-Button.small { min-height: 32px; border-color: #7c2d12; color: #7c2d12; background: transparent; }
 .button-row, .dialog-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
 .dialog-actions { justify-content: flex-end; }
@@ -115,7 +123,7 @@ select, .react-aria-Input, .react-aria-TextArea, input, textarea {
 .react-aria-Dialog .react-aria-Heading { margin-top: 0; }
 
 /* Layout pieces */
-.page-heading { margin-bottom: 0.5rem; }
+.page-heading { margin: 0 0 1.25rem; }
 .page-heading .muted { margin: 0; }
 .breadcrumb { margin: 0 0 0.25rem; }
 .subnav { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin: 0.75rem 0 1rem; overflow-x: auto; }
@@ -128,19 +136,25 @@ select, .react-aria-Input, .react-aria-TextArea, input, textarea {
 .status { min-height: 1.5em; margin: 0.25rem 0; color: #14532d; font-weight: 600; }
 .block { display: block; }
 
-.cards { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .card, .grade-card, .result, .release-box, .preview, .category-block {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem;
+  background: var(--surface); border: 1px solid #dbe0e8; border-radius: var(--radius); padding: 1.15rem;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.045);
 }
+.card { display: flex; flex-direction: column; align-items: flex-start; }
 .card h2 { margin-top: 0; }
 .card p { margin: 0.35rem 0; }
+.card > .react-aria-Button { margin-top: 0.75rem; }
 .category-block { margin: 0.75rem 0; }
 .category-block h3 { margin-top: 0; }
 .referral-shortcut, .principal-summary {
   display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; justify-content: space-between;
-  background: #eef2ff; border: 1px solid #a5b4fc; border-radius: var(--radius); padding: 1rem; margin: 1rem 0;
+  background: linear-gradient(135deg, #eef2ff, #f8faff); border: 1px solid #b8c5f6; border-radius: var(--radius);
+  padding: 1.15rem 1.25rem; margin: 0 0 1.25rem; box-shadow: 0 4px 14px rgb(30 58 138 / 0.05);
 }
+.referral-shortcut > div { flex: 1 1 420px; }
 .referral-shortcut h2, .principal-summary p { margin: 0; }
+.referral-shortcut p { margin: 0.35rem 0 0; }
 .principal-summary .muted { max-width: 680px; }
 
 .assessment-list, .score-list, .result-list { list-style: none; padding: 0; margin: 0; }
@@ -280,6 +294,17 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 
 @media (min-width: 700px) {
   .referral-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .demo-actions { width: 100%; justify-content: space-between; }
+  .view-controls, .role-switch, .student-picker { width: 100%; }
+  .role-switch { align-items: stretch; flex-direction: column; gap: 0.35rem; }
+  .segmented { width: 100%; }
+  .segmented .react-aria-Radio { flex: 1; justify-content: center; }
+  .student-picker { justify-content: space-between; }
+  .student-picker select { min-width: 0; max-width: 70%; }
+  main { padding: 1.25rem 1rem 2.5rem; }
 }
 
 @media (min-width: 800px) {

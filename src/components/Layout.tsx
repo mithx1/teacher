@@ -108,12 +108,14 @@ export function Layout() {
             </Button>
           </span>
         )}
-        <Button className="react-aria-Button small" onPress={reset}>
-          Reset demo
-        </Button>
-        <Link className="small-text" to="/production">
-          Test production database
-        </Link>
+        <div className="demo-actions">
+          <Button className="react-aria-Button small" onPress={reset}>
+            Reset demo
+          </Button>
+          <Link className="small-text" to="/production">
+            Test production database
+          </Link>
+        </div>
       </div>
       <header className="app-header">
         <p className="brand">
