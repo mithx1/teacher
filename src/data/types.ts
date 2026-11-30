@@ -77,6 +77,8 @@ export interface AttendanceRecord {
   date: string;
   classId: string;
   studentId: string;
+  /** Omitted only on legacy records from before repeated class periods were supported. */
+  occurrenceStartTime?: string;
   status: AttendanceStatus;
   markedByTeacherId: string;
   updatedAt: string;
@@ -131,5 +133,9 @@ export interface DemoState {
 }
 
 export const scoreKey = (assessmentId: string, studentId: string) => `${assessmentId}:${studentId}`;
-export const attendanceKey = (date: string, classId: string, studentId: string) =>
-  `${date}:${classId}:${studentId}`;
+export const attendanceKey = (
+  date: string,
+  classId: string,
+  studentId: string,
+  occurrenceStartTime?: string,
+) => `${date}:${classId}:${studentId}${occurrenceStartTime ? `:${occurrenceStartTime}` : ''}`;

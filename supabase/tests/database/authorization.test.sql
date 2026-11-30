@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(16);
 
 insert into app_users (id, email, display_name)
 values
@@ -180,6 +180,84 @@ select is(
   ),
   1,
   'the confirmed identity receives one teacher workspace'
+);
+
+select lives_ok(
+  $$
+    select save_workspace_state(
+      '00000000-0000-0000-0000-000000000101',
+      '00000000-0000-0000-0000-000000000301',
+      '{"version":3,"classes":[]}'::jsonb
+    )
+  $$,
+  'a workspace teacher can save the complete demo state'
+);
+
+select is(
+  (select get_workspace_state(
+    '00000000-0000-0000-0000-000000000101',
+    '00000000-0000-0000-0000-000000000301'
+  ) -> 'state' ->> 'version'),
+  '3',
+  'the workspace teacher can load the saved state'
+);
+
+select throws_ok(
+  $$
+    select get_workspace_state(
+      '00000000-0000-0000-0000-000000000201',
+      '00000000-0000-0000-0000-000000000301'
+    )
+  $$,
+  'P0002',
+  'workspace_not_found_or_forbidden',
+  'another workspace teacher cannot load the saved state'
+);
+
+select throws_ok(
+  $$
+    select save_workspace_state(
+      '00000000-0000-0000-0000-000000000201',
+      '00000000-0000-0000-0000-000000000301',
+      '{"version":3,"classes":[]}'::jsonb
+    )
+  $$,
+  'P0002',
+  'workspace_not_found_or_forbidden',
+  'another workspace teacher cannot overwrite the saved state'
+);
+
+create temporary table snapshot_versions (updated_at timestamptz);
+insert into snapshot_versions
+select (get_workspace_state(
+  '00000000-0000-0000-0000-000000000101',
+  '00000000-0000-0000-0000-000000000301'
+) ->> 'updatedAt')::timestamptz;
+
+select lives_ok(
+  $$
+    select save_workspace_state(
+      '00000000-0000-0000-0000-000000000101',
+      '00000000-0000-0000-0000-000000000301',
+      '{"version":3,"classes":[]}'::jsonb,
+      (select updated_at from snapshot_versions)
+    )
+  $$,
+  'the workspace teacher can save from the latest snapshot version'
+);
+
+select throws_ok(
+  $$
+    select save_workspace_state(
+      '00000000-0000-0000-0000-000000000101',
+      '00000000-0000-0000-0000-000000000301',
+      '{"version":3,"classes":[]}'::jsonb,
+      (select updated_at from snapshot_versions)
+    )
+  $$,
+  '40001',
+  'workspace_state_conflict',
+  'a stale browser copy cannot overwrite a newer snapshot'
 );
 
 select finish();

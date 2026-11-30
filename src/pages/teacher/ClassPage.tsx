@@ -14,7 +14,7 @@ import {
 } from 'react-aria-components';
 import { Link, useParams } from 'react-router';
 import { Badge, ClassNav, PageHeading, PeriodSelect, Status, usePageTitle } from '../../components/common';
-import { classStudents, currentPeriodId, formatDate, getClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
+import { classStudents, currentPeriodId, formatDate, getTeacherClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { scoreKey } from '../../data/types';
 import { getTemplate } from '../../grading/templates';
@@ -23,7 +23,7 @@ import { NotFound } from '../NotFound';
 export function ClassPage() {
   const { classId = '' } = useParams();
   const { state, dispatch } = useStore();
-  const cls = getClass(state, classId);
+  const cls = getTeacherClass(state, classId);
   const [periodId, setPeriodId] = useState(() => (cls ? currentPeriodId(state, cls) : 'q1'));
   const [status, setStatus] = useState('');
   usePageTitle(cls ? `${cls.subject} – ${cls.section}` : 'Class');

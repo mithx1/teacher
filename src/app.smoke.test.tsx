@@ -5,10 +5,11 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AppRoutes } from './App';
 import { StoreProvider } from './data/store';
+import { createDemoState } from './data/demoData';
 
-const render = (path: string) =>
+const render = (path: string, activeTeacherId = 't1') =>
   renderToString(
-    <StoreProvider>
+    <StoreProvider initialState={{ ...createDemoState(), activeTeacherId }}>
       <MemoryRouter initialEntries={[path]}>
         <AppRoutes />
       </MemoryRouter>
@@ -42,6 +43,11 @@ describe('routes render', () => {
     expect(html).toContain('Draft');
   });
 
+  it('does not show one teacher another teacher’s class route', () => {
+    expect(render('/teacher/classes/eng9-rizal', 't1')).toContain('Page not found');
+    expect(render('/teacher/classes/math9-rizal', 't2')).toContain('Page not found');
+  });
+
   it('student view shows only released work, with "so far" context and markers', () => {
     const html = render('/student/classes/math9-rizal');
     expect(html).toContain('Quiz 1: Quadratic equations');
@@ -54,7 +60,7 @@ describe('routes render', () => {
   });
 
   it('shows schedule-based attendance and earlier-period alerts', () => {
-    const html = render('/teacher/classes/eng9-rizal/attendance');
+    const html = render('/teacher/classes/eng9-rizal/attendance', 't2');
     expect(html).toContain('Period roll call');
     expect(html).toContain('Room 204');
     expect(html).toContain('Maria Santos');

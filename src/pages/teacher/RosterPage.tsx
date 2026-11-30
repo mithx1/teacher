@@ -3,7 +3,7 @@ import { Button, Label, Text, TextArea, TextField } from 'react-aria-components'
 import { useParams } from 'react-router';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
 import { parseRoster, type RosterRow } from '../../data/rosterImport';
-import { classStudents, getClass } from '../../data/selectors';
+import { classStudents, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { NotFound } from '../NotFound';
 
@@ -18,7 +18,7 @@ export function RosterPage() {
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<RosterRow[] | null>(null);
   const [status, setStatus] = useState('');
-  const cls = getClass(state, classId);
+  const cls = getTeacherClass(state, classId);
   usePageTitle(cls ? `Roster · ${cls.subject} – ${cls.section}` : 'Roster');
   if (!cls) return <NotFound />;
 

@@ -6,6 +6,7 @@ import { getTemplate } from '../../grading/templates';
 export function TeacherHome() {
   usePageTitle('My classes');
   const { state } = useStore();
+  const classes = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
   return (
     <>
       <PageHeading sub="School year 2026–2027">My classes</PageHeading>
@@ -21,7 +22,7 @@ export function TeacherHome() {
         </Link>
       </section>
       <ul className="cards">
-        {state.classes.map((c) => {
+        {classes.map((c) => {
           const drafts = state.assessments.filter((a) => a.classId === c.id && !a.releasedAt).length;
           return (
             <li key={c.id} className="card">

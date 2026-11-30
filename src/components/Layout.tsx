@@ -6,7 +6,17 @@ import { fullName } from '../data/selectors';
 import type { Role } from '../data/types';
 
 export function Layout() {
-  const { state, dispatch, storageError } = useStore();
+  const {
+    state,
+    dispatch,
+    storageError,
+    databaseStatus,
+    databaseError,
+    databaseWorkspaces,
+    databaseWorkspaceId,
+    chooseDatabaseWorkspace,
+    resolveDatabaseConflict,
+  } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
   const role: Role = location.pathname.startsWith('/student')
@@ -53,12 +63,49 @@ export function Layout() {
       </a>
       <div className="demo-banner" role="note">
         <span>
-          <strong>Demo with fake data.</strong> Don't enter real student information. Changes are saved only in this
-          browser.
+          <strong>Demo with fake data.</strong> Don't enter real student information.{' '}
+          {databaseStatus === 'off'
+            ? 'Sign in on the production connection page to save this demo to the development database.'
+            : databaseStatus === 'saved'
+              ? 'Changes are saved to the development database.'
+              : databaseStatus === 'saving'
+                ? 'Saving changes to the development database…'
+                : databaseStatus === 'loading'
+                  ? 'Loading the latest development database copy…'
+                  : databaseStatus === 'choose'
+                    ? 'Choose the development workspace that should receive these demo changes.'
+                      : databaseStatus === 'conflict'
+                        ? 'The browser and database copies are different. Choose which copy to keep before saving.'
+                        : 'Database saving is unavailable; the browser copy is still kept.'}
         </span>
         {storageError && (
           <span className="warning">
             <strong>Changes are not saved.</strong> Browser storage is blocked or full; reload will lose changes.
+          </span>
+        )}
+        {databaseError && <span className="error-text">{databaseError}</span>}
+        {databaseStatus === 'choose' && (
+          <label className="field-inline">
+            <span>Development workspace</span>
+            <select
+              value={databaseWorkspaceId}
+              onChange={(event) => chooseDatabaseWorkspace(event.target.value)}
+            >
+              <option value="">Choose a workspace</option>
+              {databaseWorkspaces.map((workspace) => (
+                <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {databaseStatus === 'conflict' && (
+          <span className="button-row">
+            <Button className="react-aria-Button small" onPress={() => resolveDatabaseConflict('database')}>
+              Use database copy
+            </Button>
+            <Button className="react-aria-Button small" onPress={() => resolveDatabaseConflict('browser')}>
+              Keep browser copy
+            </Button>
           </span>
         )}
         <Button className="react-aria-Button small" onPress={reset}>

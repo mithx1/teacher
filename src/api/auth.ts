@@ -5,6 +5,7 @@ export interface AuthSession {
 }
 
 const SESSION_KEY = 'gradebook-production-auth';
+export const AUTH_SESSION_CHANGE_EVENT = 'gradebook-production-auth-change';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '');
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
@@ -13,6 +14,12 @@ const requireConfiguration = () => {
     throw new Error('Production connection is not configured.');
   }
   return { supabaseUrl, publishableKey };
+};
+
+const notifySessionChanged = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_SESSION_CHANGE_EVENT));
+  }
 };
 
 export function loadAuthSession(): AuthSession | null {
@@ -71,6 +78,7 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
     expiresAt: Date.now() + result.expires_in * 1000,
   };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  notifySessionChanged();
   return session;
 }
 
@@ -150,6 +158,7 @@ export async function signOut(session: AuthSession): Promise<void> {
     if (!response.ok) throw new Error('The server could not complete sign-out.');
   } finally {
     sessionStorage.removeItem(SESSION_KEY);
+    notifySessionChanged();
   }
 }
 

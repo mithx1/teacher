@@ -3,13 +3,27 @@
 import { computePeriodGrade } from '../grading/engine';
 import { getTemplate } from '../grading/templates';
 import type { GradeBreakdown } from '../grading/types';
-import type { Assessment, AttendanceRecord, AttendanceStatus, ClassRoom, DemoState, Score, Student } from './types';
+import type {
+  Assessment,
+  AttendanceRecord,
+  AttendanceStatus,
+  ClassRoom,
+  ClassSchedule,
+  DemoState,
+  Score,
+  Student,
+} from './types';
 import { attendanceKey, scoreKey } from './types';
 
 export const fullName = (s: Pick<Student, 'firstName' | 'lastName'>) => `${s.firstName} ${s.lastName}`;
 
 export function getClass(state: DemoState, classId: string): ClassRoom | undefined {
   return state.classes.find((c) => c.id === classId);
+}
+
+export function getTeacherClass(state: DemoState, classId: string): ClassRoom | undefined {
+  const cls = getClass(state, classId);
+  return cls?.teacherId === state.activeTeacherId ? cls : undefined;
 }
 
 export function classStudents(state: DemoState, cls: ClassRoom): Student[] {
@@ -35,13 +49,40 @@ export function scheduledClasses(state: DemoState, date: string): ClassRoom[] {
     .sort((a, b) => startTime(a).localeCompare(startTime(b)));
 }
 
+export interface ScheduledOccurrence {
+  cls: ClassRoom;
+  schedule: ClassSchedule;
+}
+
+export function scheduledOccurrences(state: DemoState, date: string): ScheduledOccurrence[] {
+  const weekday = new Date(`${date}T12:00:00`).getDay();
+  return state.classes
+    .flatMap((cls) => cls.schedules
+      .filter((schedule) => schedule.weekday === weekday)
+      .map((schedule) => ({ cls, schedule })))
+    .sort((a, b) =>
+      a.schedule.startTime.localeCompare(b.schedule.startTime) ||
+      a.cls.subject.localeCompare(b.cls.subject)
+    );
+}
+
 export function attendanceRecord(
   state: DemoState,
   date: string,
   classId: string,
   studentId: string,
+  occurrenceStartTime: string,
 ): AttendanceRecord | undefined {
-  return state.attendance[attendanceKey(date, classId, studentId)];
+  const exact = state.attendance[attendanceKey(date, classId, studentId, occurrenceStartTime)];
+  if (exact) return exact;
+  const cls = getClass(state, classId);
+  const weekday = new Date(`${date}T12:00:00`).getDay();
+  const firstSchedule = cls?.schedules
+    .filter((schedule) => schedule.weekday === weekday)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+  return firstSchedule?.startTime === occurrenceStartTime
+    ? state.attendance[attendanceKey(date, classId, studentId)]
+    : undefined;
 }
 
 export interface StudentAttendanceView {
@@ -50,6 +91,7 @@ export interface StudentAttendanceView {
   endTime: string;
   room: string;
   teacherName: string;
+  occurrenceStartTime: string;
   record: AttendanceRecord | undefined;
 }
 
@@ -61,24 +103,26 @@ export function studentAttendanceView(
 ): StudentAttendanceView[] {
   const weekday = new Date(`${date}T12:00:00`).getDay();
   return studentClasses(state, studentId)
-    .flatMap((cls) => {
-      const schedule = cls.schedules.find((item) => item.weekday === weekday);
-      if (!schedule) return [];
-      return [{
+    .flatMap((cls) =>
+      cls.schedules
+        .filter((item) => item.weekday === weekday)
+        .map((schedule) => ({
         cls,
         startTime: schedule.startTime,
         endTime: schedule.endTime,
         room: cls.room,
         teacherName: state.teachers.find((teacher) => teacher.id === cls.teacherId)?.name ?? 'Teacher',
-        record: attendanceRecord(state, date, cls.id, studentId),
-      }];
-    })
+        occurrenceStartTime: schedule.startTime,
+        record: attendanceRecord(state, date, cls.id, studentId, schedule.startTime),
+      }))
+    )
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
 export interface AttendanceAlert {
   student: Student;
   class: ClassRoom;
+  occurrenceStartTime: string;
   status: AttendanceStatus | 'not-marked';
 }
 
@@ -87,22 +131,35 @@ export function earlierAttendanceAlerts(
   state: DemoState,
   currentClass: ClassRoom,
   date: string,
+  occurrenceStartTime: string,
 ): AttendanceAlert[] {
   const currentSchedule = currentClass.schedules.find(
-    (schedule) => schedule.weekday === new Date(`${date}T12:00:00`).getDay(),
+    (schedule) =>
+      schedule.weekday === new Date(`${date}T12:00:00`).getDay() &&
+      schedule.startTime === occurrenceStartTime,
   );
   if (!currentSchedule) return [];
   const students = classStudents(state, currentClass);
   const alerts: AttendanceAlert[] = [];
-  for (const cls of scheduledClasses(state, date)) {
-    const schedule = cls.schedules.find(
-      (item) => item.weekday === new Date(`${date}T12:00:00`).getDay(),
-    );
-    if (!schedule || schedule.startTime >= currentSchedule.startTime) continue;
+  for (const { cls, schedule } of scheduledOccurrences(state, date)) {
+    if (schedule.startTime >= currentSchedule.startTime) continue;
     for (const student of students) {
       if (!cls.studentIds.includes(student.id)) continue;
-      const status = attendanceRecord(state, date, cls.id, student.id)?.status ?? 'not-marked';
-      if (status !== 'present') alerts.push({ student, class: cls, status });
+      const status = attendanceRecord(
+        state,
+        date,
+        cls.id,
+        student.id,
+        schedule.startTime,
+      )?.status ?? 'not-marked';
+      if (status !== 'present') {
+        alerts.push({
+          student,
+          class: cls,
+          occurrenceStartTime: schedule.startTime,
+          status,
+        });
+      }
     }
   }
   return alerts;

@@ -45,4 +45,19 @@ describe('demo store', () => {
     };
     expect(persistDemoState(state, storage)).toBe(false);
   });
+
+  it('rejects malformed nested state before it reaches the UI', () => {
+    const state = createDemoState();
+    expect(isValidDemoState({
+      ...state,
+      classes: [{ ...state.classes[0], periods: [] }],
+    })).toBe(false);
+    expect(isValidDemoState({
+      ...state,
+      scores: {
+        ...state.scores,
+        'm-quiz1:s1': { ...state.scores['m-quiz1:s1'], points: 999 },
+      },
+    })).toBe(false);
+  });
 });

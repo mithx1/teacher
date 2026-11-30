@@ -1,6 +1,6 @@
 import { useParams } from 'react-router';
 import { ClassNav, PageHeading, usePageTitle } from '../../components/common';
-import { getClass } from '../../data/selectors';
+import { getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
@@ -8,7 +8,7 @@ import { NotFound } from '../NotFound';
 export function SchemePage() {
   const { classId = '' } = useParams();
   const { state } = useStore();
-  const cls = getClass(state, classId);
+  const cls = getTeacherClass(state, classId);
   usePageTitle(cls ? `Grading scheme · ${cls.subject} – ${cls.section}` : 'Grading scheme');
   if (!cls) return <NotFound />;
   const scheme = getTemplate(cls.schemeId);

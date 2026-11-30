@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, FieldError, Input, Label, TextArea, TextField } from 'react-aria-components';
 import { Link, useParams } from 'react-router';
 import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
-import { classStudents, formatDate, fullName, getClass } from '../../data/selectors';
+import { classStudents, formatDate, fullName, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { scoreKey, type Assessment, type Score, type Student } from '../../data/types';
 import { getTemplate } from '../../grading/templates';
@@ -12,7 +12,7 @@ export function AssessmentPage() {
   const { classId = '', assessmentId = '' } = useParams();
   const { state, dispatch } = useStore();
   const [status, setStatus] = useState('');
-  const cls = getClass(state, classId);
+  const cls = getTeacherClass(state, classId);
   const assessment = state.assessments.find((a) => a.id === assessmentId && a.classId === classId);
   usePageTitle(assessment?.title ?? 'Assessment');
   if (!cls || !assessment) return <NotFound />;

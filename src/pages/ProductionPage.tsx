@@ -70,7 +70,7 @@ export function ProductionPage() {
 
   return (
     <>
-      <PageHeading sub="Development-only connection test; this does not replace the fake-data prototype.">
+      <PageHeading sub="Signed in: every demo change now autosaves to your development workspace.">
         Production connection
       </PageHeading>
       <div className="production-profile card">
@@ -263,7 +263,7 @@ function WorkspaceTester({
 
   return (
     <form className="card production-form" onSubmit={submit}>
-      <h2>Save one score</h2>
+      <h2>Test the relational score endpoint</h2>
       <label className="field">
         Workspace
         <select value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)}>

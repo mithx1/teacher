@@ -16,7 +16,7 @@ export const responseContext = (request: Request) => {
   const headers: Record<string, string> = {
     ...(origin ? { 'access-control-allow-origin': origin } : {}),
     'access-control-allow-headers': 'authorization, content-type',
-    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
     vary: 'Origin',
   };
   return {

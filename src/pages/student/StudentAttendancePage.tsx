@@ -45,7 +45,7 @@ export function StudentAttendancePage() {
       ) : (
         <ul className="student-schedule">
           {items.map(({ cls, startTime, endTime, room, teacherName, record }) => (
-            <li key={cls.id} className="grade-card">
+            <li key={`${cls.id}:${startTime}`} className="grade-card">
               <div className="result-head">
                 <div>
                   <h2>

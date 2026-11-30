@@ -27,8 +27,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno test supabase/functions/_shared/save_score_input_test.ts
-      - run: deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts
+      - run: deno test supabase/functions/_shared/save_score_input_test.ts supabase/functions/_shared/workspace_state_input_test.ts
+      - run: deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/workspace-state/index.ts
       - uses: supabase/setup-cli@v1
         with:
           version: 3.4.0

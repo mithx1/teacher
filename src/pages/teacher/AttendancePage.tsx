@@ -6,8 +6,8 @@ import {
   attendanceRecord,
   classStudents,
   earlierAttendanceAlerts,
-  getClass,
-  scheduledClasses,
+  getTeacherClass,
+  scheduledOccurrences,
 } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import type { AttendanceStatus } from '../../data/types';
@@ -25,21 +25,32 @@ const labels: Record<AttendanceStatus | 'not-marked', string> = {
 export function AttendancePage() {
   const { classId = '' } = useParams();
   const { state, dispatch } = useStore();
-  const cls = getClass(state, classId);
+  const cls = getTeacherClass(state, classId);
   const [date, setDate] = useState(DEMO_TODAY);
+  const [occurrenceStartTime, setOccurrenceStartTime] = useState('');
   const [status, setStatus] = useState('');
   usePageTitle(cls ? `Attendance · ${cls.subject} – ${cls.section}` : 'Attendance');
   if (!cls) return <NotFound />;
 
   const students = classStudents(state, cls);
   const scheduleDate = new Date(`${date}T12:00:00`);
-  const schedule = cls.schedules.find((item) => item.weekday === scheduleDate.getDay());
-  const daySchedule = scheduledClasses(state, date);
-  const alerts = earlierAttendanceAlerts(state, cls, date);
+  const classSchedules = cls.schedules
+    .filter((item) => item.weekday === scheduleDate.getDay())
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const schedule = classSchedules.find((item) => item.startTime === occurrenceStartTime) ?? classSchedules[0];
+  const daySchedule = scheduledOccurrences(state, date);
+  const alerts = schedule ? earlierAttendanceAlerts(state, cls, date, schedule.startTime) : [];
   const teacher = state.teachers.find((item) => item.id === state.activeTeacherId);
-
   const setAttendance = (studentId: string, next: AttendanceStatus) => {
-    dispatch({ type: 'setAttendance', date, classId: cls.id, studentId, status: next });
+    if (!schedule) return;
+    dispatch({
+      type: 'setAttendance',
+      date,
+      classId: cls.id,
+      studentId,
+      occurrenceStartTime: schedule.startTime,
+      status: next,
+    });
     setStatus('Attendance saved.');
   };
 
@@ -69,15 +80,19 @@ export function AttendancePage() {
             <p className="note">No classes are scheduled for this section on the selected date.</p>
           ) : (
             <ol className="schedule-list">
-              {daySchedule.map((scheduledClass) => {
-                const classSchedule = scheduledClass.schedules.find(
-                  (item) => item.weekday === scheduleDate.getDay(),
-                )!;
+              {daySchedule.map(({ cls: scheduledClass, schedule: classSchedule }) => {
                 const classTeacher = state.teachers.find(
                   (item) => item.id === scheduledClass.teacherId,
                 );
                 return (
-                  <li key={scheduledClass.id} className={scheduledClass.id === cls.id ? 'schedule-current' : ''}>
+                  <li
+                    key={`${scheduledClass.id}:${classSchedule.startTime}`}
+                    className={
+                      scheduledClass.id === cls.id && classSchedule.startTime === schedule?.startTime
+                        ? 'schedule-current'
+                        : ''
+                    }
+                  >
                     <span className="schedule-time">
                       {classSchedule.startTime}–{classSchedule.endTime}
                     </span>
@@ -87,7 +102,9 @@ export function AttendancePage() {
                         {scheduledClass.room} · {classTeacher?.name}
                       </span>
                     </span>
-                    {scheduledClass.id === cls.id && <Badge tone="released">Selected</Badge>}
+                    {scheduledClass.id === cls.id && classSchedule.startTime === schedule?.startTime && (
+                      <Badge tone="released">Selected</Badge>
+                    )}
                   </li>
                 );
               })}
@@ -105,11 +122,14 @@ export function AttendancePage() {
           ) : (
             <ul className="alert-list">
               {alerts.map((alert) => (
-                <li key={`${alert.class.id}:${alert.student.id}`} className="warning">
+                <li
+                  key={`${alert.class.id}:${alert.occurrenceStartTime}:${alert.student.id}`}
+                  className="warning"
+                >
                   <strong>{fullName(alert.student)}</strong>
                   <span>
                     {' '}
-                    — {labels[alert.status]} in {alert.class.subject}
+                    — {labels[alert.status]} in {alert.class.subject} at {alert.occurrenceStartTime}
                   </span>
                 </li>
               ))}
@@ -123,9 +143,26 @@ export function AttendancePage() {
           <div>
             <h2 id="roll-h">Period roll call</h2>
             {schedule ? (
-              <p className="muted">
-                {schedule.startTime}–{schedule.endTime} · {cls.room}
-              </p>
+              <>
+                <p className="muted">
+                  {schedule.startTime}–{schedule.endTime} · {cls.room}
+                </p>
+                {classSchedules.length > 1 && (
+                  <label className="field-inline">
+                    <span>Class period</span>
+                    <select
+                      value={schedule.startTime}
+                      onChange={(event) => setOccurrenceStartTime(event.target.value)}
+                    >
+                      {classSchedules.map((item) => (
+                        <option key={item.startTime} value={item.startTime}>
+                          {item.startTime}–{item.endTime}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
             ) : (
               <p className="warning">This class has no period scheduled on the selected date.</p>
             )}
@@ -139,6 +176,7 @@ export function AttendancePage() {
                 date,
                 classId: cls.id,
                 studentIds: students.map((student) => student.id),
+                occurrenceStartTime: schedule!.startTime,
                 status: 'present',
               });
               setStatus(`Marked ${students.length} students present.`);
@@ -160,7 +198,9 @@ export function AttendancePage() {
             </thead>
             <tbody>
               {students.map((student) => {
-                const record = attendanceRecord(state, date, cls.id, student.id);
+                const record = schedule
+                  ? attendanceRecord(state, date, cls.id, student.id, schedule.startTime)
+                  : undefined;
                 const markedBy = state.teachers.find(
                   (item) => item.id === record?.markedByTeacherId,
                 )?.name;

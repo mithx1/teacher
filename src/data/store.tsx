@@ -1,11 +1,24 @@
-// In-browser store for the prototype: React context + reducer, persisted to localStorage.
-// In the MVP this is replaced by a server API that enforces the same rules.
-import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from 'react';
+// Prototype state uses localStorage by default and autosaves a workspace snapshot after sign-in.
+import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import {
+  AUTH_SESSION_CHANGE_EVENT,
+  loadAuthSession,
+  type AuthSession,
+} from '../api/auth';
+import {
+  loadProductionState,
+  loadProductionWorkspaces,
+  saveProductionState,
+  WorkspaceStateConflictError,
+  type ProductionStateSnapshot,
+  type ProductionWorkspace,
+} from '../api/production';
 import { createDemoState } from './demoData';
 import type { Assessment, BehaviorReferral, BehaviorReferralStage, DemoState, Role, Student } from './types';
 import { attendanceKey, scoreKey } from './types';
-import { TEMPLATES } from '../grading/templates';
 import type { AttendanceStatus } from './types';
+export { isValidDemoState } from './demoStateValidation';
+import { isValidDemoState } from './demoStateValidation';
 
 const STORAGE_KEY = 'gradebook-demo-v3';
 
@@ -13,14 +26,15 @@ export type Action =
   | { type: 'setRole'; role: Role }
   | { type: 'setActiveTeacher'; teacherId: string }
   | { type: 'viewAsStudent'; studentId: string }
+  | { type: 'hydrate'; state: DemoState }
   | { type: 'setScore'; assessmentId: string; studentId: string; points: number | null; comment: string }
   | { type: 'release'; assessmentId: string }
   | { type: 'setAutoRelease'; classId: string; value: boolean }
   | { type: 'addAssessment'; assessment: Omit<Assessment, 'id' | 'createdAt' | 'releasedAt'> }
   | { type: 'addStudents'; classId: string; students: Omit<Student, 'id' | 'status'>[] }
   | { type: 'markSeen'; studentId: string; assessmentIds: string[] }
-  | { type: 'setAttendance'; date: string; classId: string; studentId: string; status: AttendanceStatus }
-  | { type: 'setAllAttendance'; date: string; classId: string; studentIds: string[]; status: AttendanceStatus }
+  | { type: 'setAttendance'; date: string; classId: string; studentId: string; occurrenceStartTime: string; status: AttendanceStatus }
+  | { type: 'setAllAttendance'; date: string; classId: string; studentIds: string[]; occurrenceStartTime: string; status: AttendanceStatus }
   | {
       type: 'addBehaviorReferral';
       referral: Omit<
@@ -47,6 +61,8 @@ export function reducer(state: DemoState, action: Action): DemoState {
       return { ...state, activeTeacherId: action.teacherId };
     case 'viewAsStudent':
       return { ...state, viewAsStudentId: action.studentId };
+    case 'hydrate':
+      return action.state;
     case 'setScore': {
       const assessment = state.assessments.find((a) => a.id === action.assessmentId);
       if (!assessment) return state;
@@ -135,10 +151,11 @@ export function reducer(state: DemoState, action: Action): DemoState {
       const attendance = { ...state.attendance };
       const t = now();
       for (const studentId of ids) {
-        attendance[attendanceKey(action.date, action.classId, studentId)] = {
+        attendance[attendanceKey(action.date, action.classId, studentId, action.occurrenceStartTime)] = {
           date: action.date,
           classId: action.classId,
           studentId,
+          occurrenceStartTime: action.occurrenceStartTime,
           status: action.status,
           markedByTeacherId: state.activeTeacherId,
           updatedAt: t,
@@ -218,75 +235,6 @@ export function reducer(state: DemoState, action: Action): DemoState {
   }
 }
 
-export function isValidDemoState(value: unknown): value is DemoState {
-  if (!value || typeof value !== 'object') return false;
-  const state = value as Partial<DemoState>;
-  if (
-    state.version !== 3 ||
-    !['teacher', 'student', 'principal'].includes(state.role as string) ||
-    typeof state.activeTeacherId !== 'string' ||
-    typeof state.viewAsStudentId !== 'string'
-  ) return false;
-  if (
-    !Array.isArray(state.students) ||
-    !Array.isArray(state.classes) ||
-    !Array.isArray(state.assessments) ||
-    !Array.isArray(state.teachers) ||
-    !Array.isArray(state.behaviorReferrals) ||
-    !state.scores || typeof state.scores !== 'object' ||
-    !state.seen || typeof state.seen !== 'object' ||
-    !state.attendance || typeof state.attendance !== 'object'
-  ) return false;
-  return (
-    state.students.every((student) =>
-      typeof student?.id === 'string' &&
-      typeof student?.firstName === 'string' &&
-      typeof student?.lastName === 'string' &&
-      typeof student?.email === 'string' &&
-      (student?.status === 'active' || student?.status === 'invited')
-    ) &&
-    state.classes.every((cls) =>
-      typeof cls?.id === 'string' &&
-      typeof cls?.subject === 'string' &&
-      typeof cls?.section === 'string' &&
-      typeof cls?.schoolYear === 'string' &&
-      typeof cls?.schemeId === 'string' &&
-      TEMPLATES.some((template) => template.id === cls.schemeId) &&
-      typeof cls?.autoRelease === 'boolean' &&
-      typeof cls?.teacherId === 'string' &&
-      typeof cls?.room === 'string' &&
-      cls.studentIds.every((id: unknown) => typeof id === 'string') &&
-      cls.periods.every((period) =>
-        typeof period?.id === 'string' &&
-        typeof period?.name === 'string'
-      ) &&
-      cls.schedules.every((schedule) =>
-        typeof schedule?.weekday === 'number' &&
-        typeof schedule?.startTime === 'string' &&
-        typeof schedule?.endTime === 'string'
-      )
-    ) &&
-    state.assessments.every((assessment) =>
-      typeof assessment?.id === 'string' &&
-      typeof assessment?.classId === 'string' &&
-      typeof assessment?.periodId === 'string' &&
-      typeof assessment?.title === 'string' &&
-      typeof assessment?.categoryId === 'string' &&
-      typeof assessment?.maxPoints === 'number' &&
-      typeof assessment?.createdAt === 'string' &&
-      (typeof assessment?.releasedAt === 'string' || assessment?.releasedAt === null)
-    ) &&
-    state.teachers.every((teacher) =>
-      typeof teacher?.id === 'string' &&
-      typeof teacher?.name === 'string'
-    ) &&
-    state.behaviorReferrals.every((referral) =>
-      typeof referral?.id === 'string' &&
-      Array.isArray(referral?.events)
-    )
-  );
-}
-
 function load(): DemoState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -304,6 +252,12 @@ const StoreContext = createContext<{
   state: DemoState;
   dispatch: (a: Action) => void;
   storageError: boolean;
+  databaseStatus: 'off' | 'loading' | 'choose' | 'conflict' | 'saving' | 'saved' | 'error';
+  databaseError: string;
+  databaseWorkspaces: ProductionWorkspace[];
+  databaseWorkspaceId: string;
+  chooseDatabaseWorkspace: (workspaceId: string) => void;
+  resolveDatabaseConflict: (source: 'database' | 'browser') => void;
 } | null>(null);
 
 export function persistDemoState(
@@ -318,14 +272,213 @@ export function persistDemoState(
   }
 }
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, load);
+export function StoreProvider({
+  children,
+  initialState,
+}: {
+  children: ReactNode;
+  initialState?: DemoState;
+}) {
+  const [state, dispatch] = useReducer(reducer, initialState, (provided) => provided ?? load());
   const [storageError, setStorageError] = useState(false);
+  const [session, setSession] = useState<AuthSession | null>(loadAuthSession);
+  const [workspaceId, setWorkspaceId] = useState('');
+  const [workspaces, setWorkspaces] = useState<ProductionWorkspace[]>([]);
+  const [databaseReady, setDatabaseReady] = useState(false);
+  const [databaseStatus, setDatabaseStatus] = useState<
+    'off' | 'loading' | 'choose' | 'conflict' | 'saving' | 'saved' | 'error'
+  >(
+    session ? 'loading' : 'off',
+  );
+  const [databaseError, setDatabaseError] = useState('');
+  const [pendingSnapshot, setPendingSnapshot] = useState<ProductionStateSnapshot | null>(null);
+  const saveQueue = useRef(Promise.resolve());
+  const saveRevision = useRef(0);
+  const connectionRevision = useRef(0);
+  const expectedUpdatedAt = useRef<string | null>(null);
+  const lastPersistedState = useRef('');
+  const savePaused = useRef(false);
+  const currentState = useRef(state);
+  currentState.current = state;
+
   useEffect(() => {
     setStorageError(!persistDemoState(state));
   }, [state]);
+
+  useEffect(() => {
+    const syncSession = () => setSession(loadAuthSession());
+    window.addEventListener(AUTH_SESSION_CHANGE_EVENT, syncSession);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGE_EVENT, syncSession);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    connectionRevision.current += 1;
+    setWorkspaceId('');
+    setWorkspaces([]);
+    setPendingSnapshot(null);
+    setDatabaseReady(false);
+    expectedUpdatedAt.current = null;
+    lastPersistedState.current = '';
+    savePaused.current = false;
+    setDatabaseError('');
+    if (!session) {
+      setDatabaseStatus('off');
+      return;
+    }
+
+    setDatabaseStatus('loading');
+    void (async () => {
+      try {
+        const workspaces = await loadProductionWorkspaces(session);
+        if (cancelled) return;
+        if (workspaces.length === 0) throw new Error('No database workspace is available for this account.');
+        setWorkspaces(workspaces);
+        if (workspaces.length === 1) setWorkspaceId(workspaces[0].id);
+        else setDatabaseStatus('choose');
+      } catch (caught) {
+        if (cancelled) return;
+        setDatabaseError(errorMessage(caught));
+        setDatabaseStatus('error');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  useEffect(() => {
+    if (!session || !workspaceId) return;
+    let cancelled = false;
+    connectionRevision.current += 1;
+    const connection = connectionRevision.current;
+    setDatabaseReady(false);
+    setPendingSnapshot(null);
+    setDatabaseError('');
+    expectedUpdatedAt.current = null;
+    lastPersistedState.current = '';
+    savePaused.current = false;
+    setDatabaseStatus('loading');
+    void (async () => {
+      try {
+        const saved = await loadProductionState(session, workspaceId);
+        if (cancelled || connection !== connectionRevision.current) return;
+        if (saved && !isValidDemoState(saved.state)) {
+          throw new Error('The saved database copy is invalid and was not loaded or overwritten.');
+        }
+        expectedUpdatedAt.current = saved?.updatedAt ?? null;
+        if (saved && JSON.stringify(saved.state) !== JSON.stringify(currentState.current)) {
+          setPendingSnapshot(saved);
+          setDatabaseStatus('conflict');
+          return;
+        }
+        if (saved) lastPersistedState.current = JSON.stringify(saved.state);
+        setDatabaseReady(true);
+        setDatabaseStatus(saved ? 'saved' : 'saving');
+      } catch (caught) {
+        if (cancelled || connection !== connectionRevision.current) return;
+        setDatabaseError(errorMessage(caught));
+        setDatabaseStatus('error');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session, workspaceId]);
+
+  useEffect(() => {
+    if (!databaseReady || !session || !workspaceId || savePaused.current) return;
+    const serialized = JSON.stringify(state);
+    if (serialized === lastPersistedState.current) {
+      setDatabaseStatus('saved');
+      return;
+    }
+    setDatabaseStatus('saving');
+    const revision = saveRevision.current + 1;
+    saveRevision.current = revision;
+    const connection = connectionRevision.current;
+    const timeout = window.setTimeout(() => {
+      saveQueue.current = saveQueue.current.then(async () => {
+        if (connection !== connectionRevision.current) return;
+        if (savePaused.current) return;
+        try {
+          const saved = await saveProductionState(
+            session,
+            workspaceId,
+            state,
+            expectedUpdatedAt.current,
+          );
+          expectedUpdatedAt.current = saved.updatedAt;
+          lastPersistedState.current = serialized;
+          if (
+            connection === connectionRevision.current &&
+            revision === saveRevision.current
+          ) {
+            setDatabaseError('');
+            setDatabaseStatus('saved');
+          }
+        } catch (caught) {
+          if (connection === connectionRevision.current) {
+            if (caught instanceof WorkspaceStateConflictError) {
+              savePaused.current = true;
+              setDatabaseReady(false);
+              try {
+                const latest = await loadProductionState(session, workspaceId);
+                if (latest && !isValidDemoState(latest.state)) {
+                  throw new Error('The newer database copy is invalid and was not loaded or overwritten.');
+                }
+                setPendingSnapshot(latest);
+                setDatabaseStatus(latest ? 'conflict' : 'error');
+              } catch (loadError) {
+                setDatabaseError(errorMessage(loadError));
+                setDatabaseStatus('error');
+              }
+            }
+            setDatabaseError(errorMessage(caught));
+            if (!(caught instanceof WorkspaceStateConflictError)) setDatabaseStatus('error');
+          }
+        }
+      });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [databaseReady, session, state, workspaceId]);
+
+  const chooseDatabaseWorkspace = (nextWorkspaceId: string) => {
+    if (!workspaces.some((workspace) => workspace.id === nextWorkspaceId)) return;
+    setWorkspaceId(nextWorkspaceId);
+  };
+
+  const resolveDatabaseConflict = (source: 'database' | 'browser') => {
+    if (!pendingSnapshot) return;
+    if (source === 'database') {
+      dispatch({ type: 'hydrate', state: pendingSnapshot.state });
+      lastPersistedState.current = JSON.stringify(pendingSnapshot.state);
+    } else {
+      lastPersistedState.current = '';
+    }
+    expectedUpdatedAt.current = pendingSnapshot.updatedAt;
+    setPendingSnapshot(null);
+    savePaused.current = false;
+    setDatabaseError('');
+    setDatabaseReady(true);
+    setDatabaseStatus(source === 'database' ? 'saved' : 'saving');
+  };
+
   return (
-    <StoreContext.Provider value={{ state, dispatch, storageError }}>
+    <StoreContext.Provider
+      value={{
+        state,
+        dispatch,
+        storageError,
+        databaseStatus,
+        databaseError,
+        databaseWorkspaces: workspaces,
+        databaseWorkspaceId: workspaceId,
+        chooseDatabaseWorkspace,
+        resolveDatabaseConflict,
+      }}
+    >
       {children}
     </StoreContext.Provider>
   );
@@ -336,3 +489,6 @@ export function useStore() {
   if (!ctx) throw new Error('useStore must be used inside StoreProvider');
   return ctx;
 }
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : 'The database could not save your changes.';

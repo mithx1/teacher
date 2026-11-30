@@ -109,10 +109,11 @@ Object.assign(scores[scoreKey('m-quiz2', 's1')], { points: 17 });
 
 const attendance: DemoState['attendance'] = {};
 students.forEach((student) => {
-  attendance[attendanceKey('2026-11-30', 'math9-rizal', student.id)] = {
+  attendance[attendanceKey('2026-11-30', 'math9-rizal', student.id, '08:00')] = {
     date: '2026-11-30',
     classId: 'math9-rizal',
     studentId: student.id,
+    occurrenceStartTime: '08:00',
     status: student.id === 's2' ? 'absent' : student.id === 's3' ? 'tardy' : 'present',
     markedByTeacherId: 't1',
     updatedAt: '2026-11-30T00:20:00.000Z',
@@ -163,7 +164,7 @@ export function createDemoState(): DemoState {
   return {
     version: 3,
     role: 'teacher',
-    activeTeacherId: 't2',
+    activeTeacherId: 't1',
     viewAsStudentId: 's1',
     students: structuredClone(students),
     classes: structuredClone(classes),

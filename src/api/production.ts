@@ -1,4 +1,5 @@
 import { refreshAuthSession, type AuthSession } from './auth';
+import type { DemoState } from '../data/types';
 
 export interface ProductionProfile {
   id: string;
@@ -39,6 +40,18 @@ export interface SavedScore {
   comment: string;
   updatedAfterReleaseAt: string | null;
   updatedAt: string;
+}
+
+export interface ProductionStateSnapshot {
+  state: DemoState;
+  updatedAt: string;
+}
+
+export class WorkspaceStateConflictError extends Error {
+  constructor() {
+    super('The database copy changed in another tab. Reload one copy before saving again.');
+    this.name = 'WorkspaceStateConflictError';
+  }
 }
 
 const endpoint = (name: string) => {
@@ -87,4 +100,27 @@ export const saveProductionScore = (
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
+  });
+
+export const loadProductionState = (session: AuthSession, workspaceId: string) =>
+  request<ProductionStateSnapshot | null>(
+    session,
+    `workspace-state?workspaceId=${encodeURIComponent(workspaceId)}`,
+  );
+
+export const saveProductionState = (
+  session: AuthSession,
+  workspaceId: string,
+  state: DemoState,
+  expectedUpdatedAt: string | null,
+) =>
+  request<ProductionStateSnapshot>(session, 'workspace-state', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ workspaceId, state, expectedUpdatedAt }),
+  }).catch((error: unknown) => {
+    if (error instanceof Error && error.message === 'workspace_state_conflict') {
+      throw new WorkspaceStateConflictError();
+    }
+    throw error;
   });

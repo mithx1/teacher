@@ -46,7 +46,7 @@ The repository also contains an optional, development-only connection to Supabas
 - `supabase/migrations/`: versioned PostgreSQL migrations
 - `db/dev/`: development seed scripts
 - `supabase/functions/`: protected backend functions
-- `#/production`: browser sign-in and one-score save test
+- `#/production`: browser sign-in, full demo autosave, and a one-score relational API test
 
 The main route remains the fake-data demo. `#/production` is the separate
 development integration test. Copy `.env.example` to `.env.local` and fill in the public Supabase URL and
@@ -57,7 +57,15 @@ Actions variables; the publishable key is intentionally exposed to browser code.
 The production flow uses Supabase Auth only for identity. Confirmed users receive an
 application profile and first workspace on their first authenticated request. Gradebook data is read and
 written through the Edge Functions, which verify the session and resolve the
-application user before calling PostgreSQL functions.
+application user before calling PostgreSQL functions. Once signed in, the complete
+browser demo state is autosaved to the authenticated teacher's first workspace.
+This is intentionally dev data: the snapshot contains fake attendance and principal
+referral experiments and is separate from the relational score endpoint.
+
+The browser depends on the small `src/api/` boundary rather than database-specific
+client code. To change databases later, replace that adapter, the authenticated
+workspace-state endpoint, and the SQL functions while leaving the React state and
+screens unchanged.
 
 ## Project docs
 
