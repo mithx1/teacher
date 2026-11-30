@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseRoster } from './rosterImport';
+import { createDemoState } from './demoData';
+import { reducer } from './store';
 
 describe('parseRoster', () => {
   it('parses tab-separated rows pasted from a spreadsheet, skipping the header', () => {
@@ -34,5 +36,20 @@ describe('parseRoster', () => {
 
   it('ignores blank lines', () => {
     expect(parseRoster('\n\nJuan\tDela Cruz\tjuan@example.com\n\n', [])).toHaveLength(1);
+  });
+
+  it('links an existing student by email when adding them to another class', () => {
+    const state = createDemoState();
+    const originalStudentCount = state.students.length;
+    state.classes[1].studentIds = state.classes[1].studentIds.filter((id) => id !== 's1');
+
+    const next = reducer(state, {
+      type: 'addStudents',
+      classId: 'eng9-rizal',
+      students: [{ firstName: 'Juan', lastName: 'Dela Cruz', email: 'JUAN.DELACRUZ@example.com' }],
+    });
+
+    expect(next.students).toHaveLength(originalStudentCount);
+    expect(next.classes[1].studentIds).toContain('s1');
   });
 });

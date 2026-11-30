@@ -15,6 +15,19 @@ describe('scheduled attendance', () => {
     expect(scheduledClasses(state, '2026-12-01')).toEqual([]);
   });
 
+  it('orders classes by their schedule entry for that weekday', () => {
+    const state = createDemoState();
+    state.classes[0].schedules = [
+      { weekday: 2, startTime: '07:00', endTime: '07:50' },
+      { weekday: 1, startTime: '10:00', endTime: '10:50' },
+    ];
+
+    expect(scheduledClasses(state, date).map((cls) => cls.id)).toEqual([
+      'eng9-rizal',
+      'math9-rizal',
+    ]);
+  });
+
   it('shows earlier absences and unmarked periods to the next teacher', () => {
     const state = createDemoState();
     const english = state.classes.find((cls) => cls.id === 'eng9-rizal')!;

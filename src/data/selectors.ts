@@ -28,9 +28,11 @@ export const dateKey = (date: Date) => {
 
 export function scheduledClasses(state: DemoState, date: string): ClassRoom[] {
   const weekday = new Date(`${date}T12:00:00`).getDay();
+  const startTime = (cls: ClassRoom) =>
+    cls.schedules.find((schedule) => schedule.weekday === weekday)?.startTime ?? '';
   return state.classes
     .filter((cls) => cls.schedules.some((schedule) => schedule.weekday === weekday))
-    .sort((a, b) => (a.schedules[0]?.startTime ?? '').localeCompare(b.schedules[0]?.startTime ?? ''));
+    .sort((a, b) => startTime(a).localeCompare(startTime(b)));
 }
 
 export function attendanceRecord(
