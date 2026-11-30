@@ -41,6 +41,7 @@ Pushing to `main` runs the tests and deploys to GitHub Pages through GitHub Acti
 
 ## Project docs
 
+- [AI assistant guidance](AGENTS.md)
 - [MVP scope](docs/mvp-scope.md)
 - [Architecture Decision Records](docs/adr/README.md), including the prototype-only attendance and shared-teacher decision in [ADR-014](docs/adr/0014-scheduled-period-attendance.md)
 
