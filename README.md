@@ -70,6 +70,8 @@ production gradebook service:
   behavior records;
 - a signup may require email confirmation, depending on the hosted Auth
   configuration;
+- the hosted Auth Site URL and redirect allow-list must point to the app, as
+  described in [the development guide](docs/development.md#run-the-browser-against-supabase);
 - newly confirmed users receive a test application profile and development
   workspace;
 - changes made after sign-in can sync to that development project's database;

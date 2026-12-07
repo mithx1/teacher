@@ -29,6 +29,8 @@ class MemoryStorage implements Storage {
 }
 
 beforeEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.resetModules();
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public-key');
@@ -36,6 +38,51 @@ beforeEach(() => {
 });
 
 describe('production auth', () => {
+  it('sends the app base URL as the signup confirmation redirect', async () => {
+    vi.stubEnv('BASE_URL', './');
+    vi.stubGlobal('window', { location: new URL('https://mithx1.github.io/teacher/#/production') });
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { signUp } = await import('./auth');
+
+    await signUp('Teacher', 'test@example.com', 'password');
+
+    const requestUrl = new URL(fetchMock.mock.calls[0][0]);
+    expect(requestUrl.pathname).toBe('/auth/v1/signup');
+    expect(requestUrl.searchParams.get('redirect_to')).toBe('https://mithx1.github.io/teacher/');
+  });
+
+  it.each([
+    ['#access_token=secret&refresh_token=secret&type=signup', 'success'],
+    ['#error=access_denied&error_code=otp_expired', 'error'],
+  ])('routes confirmation callbacks to sign-in without retaining credentials', async (hash, result) => {
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      location: new URL(`https://mithx1.github.io/teacher/${hash}`),
+      history: { replaceState },
+    });
+    const { handleConfirmationRedirect } = await import('./auth');
+
+    handleConfirmationRedirect();
+
+    expect(replaceState).toHaveBeenCalledWith(
+      null, '', `/teacher/#/production?confirmation=${result}`,
+    );
+  });
+
+  it('leaves normal hash routes unchanged', async () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      location: new URL('https://mithx1.github.io/teacher/#/production'),
+      history: { replaceState },
+    });
+    const { handleConfirmationRedirect } = await import('./auth');
+
+    handleConfirmationRedirect();
+
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
   it('rotates an expiring refresh token before the next request', async () => {
     const { refreshAuthSession } = await import('./auth');
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({

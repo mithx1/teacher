@@ -94,7 +94,9 @@ export async function signUp(
     throw new Error('Email or password is too long.');
   }
   const config = requireConfiguration();
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/signup`, {
+  const redirectTo = new URL(import.meta.env.BASE_URL, window.location.href).href;
+  const params = new URLSearchParams({ redirect_to: redirectTo });
+  const response = await fetch(`${config.supabaseUrl}/auth/v1/signup?${params}`, {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
@@ -107,6 +109,15 @@ export async function signUp(
     }),
   });
   if (!response.ok) throw new Error('Sign-up failed. Use a different email or check the password.');
+}
+
+export function handleConfirmationRedirect(): void {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const success = params.get('type') === 'signup' && params.has('access_token');
+  const error = params.has('error') && params.has('error_code');
+  if (!success && !error) return;
+  const result = success && !error ? 'success' : 'error';
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/production?confirmation=${result}`);
 }
 
 export async function refreshAuthSession(session: AuthSession): Promise<AuthSession> {

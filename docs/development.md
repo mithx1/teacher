@@ -122,6 +122,15 @@ For a hosted development project:
 - provide `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only to Edge Functions
 - never copy the service-role key into a `VITE_*` variable
 
+In the hosted project's Auth URL configuration, set the Site URL to
+`https://mithx1.github.io/teacher/` and allow that exact URL as a redirect.
+Also allow `http://localhost:5173/` and `http://127.0.0.1:5173/` when using
+the hosted project locally. The repository's local Supabase config does not
+change the hosted project. Signup requests use the current app's base URL;
+Supabase falls back to the Site URL if that redirect is not allowed. Existing
+confirmation emails retain their original redirect, so request a new email
+after updating the configuration.
+
 The allow-list is currently explicit in
 `supabase/functions/_shared/http.ts`: localhost Vite origins and
 `https://mithx1.github.io`. Update it deliberately when the application moves

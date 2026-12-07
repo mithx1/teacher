@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from 'react-aria-components';
+import { useSearchParams } from 'react-router';
 import { PageHeading, Status, usePageTitle } from '../components/common';
 import {
   loadAuthSession,
@@ -120,13 +121,22 @@ function SignInForm({
   onSignIn: (email: string, password: string) => Promise<void>;
   onSignUp: (displayName: string, email: string, password: string) => Promise<void>;
 }) {
+  const [searchParams] = useSearchParams();
   const [register, setRegister] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [localError, setLocalError] = useState(error);
-  const [message, setMessage] = useState('');
+  const [localError, setLocalError] = useState(
+    searchParams.get('confirmation') === 'error'
+      ? 'Email confirmation failed. The link may be invalid or expired.'
+      : error,
+  );
+  const [message, setMessage] = useState(
+    searchParams.get('confirmation') === 'success'
+      ? 'Email confirmed. Sign in to continue.'
+      : '',
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
