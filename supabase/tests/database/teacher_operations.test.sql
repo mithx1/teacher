@@ -1,0 +1,237 @@
+begin;
+
+create extension if not exists pgtap with schema extensions;
+select plan(16);
+
+insert into app_users (id, email, display_name)
+values
+  ('10000000-0000-4000-8000-000000000101', 'pilot-teacher-a@example.invalid', 'Pilot Teacher A'),
+  ('10000000-0000-4000-8000-000000000201', 'pilot-teacher-b@example.invalid', 'Pilot Teacher B');
+
+insert into workspaces (id, name, owner_user_id)
+values
+  ('10000000-0000-4000-8000-000000000301', 'Pilot A', '10000000-0000-4000-8000-000000000101'),
+  ('10000000-0000-4000-8000-000000000302', 'Pilot B', '10000000-0000-4000-8000-000000000201');
+
+insert into workspace_members (workspace_id, user_id, role)
+values
+  ('10000000-0000-4000-8000-000000000301', '10000000-0000-4000-8000-000000000101', 'teacher'),
+  ('10000000-0000-4000-8000-000000000302', '10000000-0000-4000-8000-000000000201', 'teacher');
+
+create temporary table operation_results (name text primary key, result jsonb);
+
+insert into operation_results
+select 'class', create_teacher_class(
+  '10000000-0000-4000-8000-000000000101',
+  '10000000-0000-4000-8000-000000000301',
+  'Math 9',
+  'Rizal',
+  '2026–2027',
+  'deped-jhs-math-sci',
+  true
+);
+
+select is(
+  (select count(*)::int from grading_periods gp
+    join terms t on t.id = gp.term_id
+    join school_years sy on sy.id = t.school_year_id
+    where sy.workspace_id = '10000000-0000-4000-8000-000000000301'),
+  4,
+  'creating the first class creates four grading periods'
+);
+
+select is(
+  (select result ->> 'workspaceId' from operation_results where name = 'class'),
+  '10000000-0000-4000-8000-000000000301',
+  'class creation returns its workspace'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000201',
+      '10000000-0000-4000-8000-000000000301',
+      'Science',
+      'Rizal',
+      '2026–2027',
+      'deped-jhs-math-sci',
+      false
+    )
+  $$,
+  'P0002',
+  'workspace_not_found_or_forbidden',
+  'another teacher cannot create in the workspace'
+);
+
+insert into operation_results
+select 'students', add_teacher_students(
+  '10000000-0000-4000-8000-000000000101',
+  (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+  '[
+    {"firstName":"Ana","lastName":"Reyes","email":"ANA@EXAMPLE.INVALID"},
+    {"firstName":"Ben","lastName":"Cruz","email":"ben@example.invalid"},
+    {"firstName":"Ana","lastName":"Reyes","email":"ana@example.invalid"}
+  ]'::jsonb
+);
+
+select is(
+  (select jsonb_array_length(result -> 'students') from operation_results where name = 'students'),
+  2,
+  'duplicate student emails are returned once'
+);
+
+select is(
+  (
+    select count(*)::int
+    from app_users
+    where email in ('ana@example.invalid', 'ben@example.invalid')
+      and is_synthetic_profile
+      and auth_subject is null
+  ),
+  2,
+  'synthetic students are non-auth profiles'
+);
+
+insert into operation_results
+select 'students-repeat', add_teacher_students(
+  '10000000-0000-4000-8000-000000000101',
+  (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+  '[{"firstName":"Ana","lastName":"Reyes","email":"ana@example.invalid"}]'::jsonb
+);
+
+select is(
+  (select count(*)::int from app_users where email = 'ana@example.invalid'),
+  1,
+  'student addition is idempotent by email'
+);
+
+select is(
+  (
+    select count(*)::int
+    from class_enrollments
+    where class_id = (select (result ->> 'classId')::uuid from operation_results where name = 'class')
+      and status = 'active'
+  ),
+  2,
+  'the synthetic students are enrolled'
+);
+
+select throws_ok(
+  $$
+    select add_teacher_students(
+      '10000000-0000-4000-8000-000000000201',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      '[{"firstName":"Other","lastName":"Student","email":"other@example.invalid"}]'::jsonb
+    )
+  $$,
+  'P0002',
+  'class_not_found_or_forbidden',
+  'another teacher cannot enroll students in the class'
+);
+
+insert into operation_results
+select 'assessment', create_teacher_assessment(
+  '10000000-0000-4000-8000-000000000101',
+  (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+  (
+    select gp.id
+    from grading_periods gp
+    join terms t on t.id = gp.term_id
+    join school_years sy on sy.id = t.school_year_id
+    where sy.workspace_id = '10000000-0000-4000-8000-000000000301'
+    order by gp.starts_on
+    limit 1
+  ),
+  'Quiz 1',
+  'ww',
+  20
+);
+
+select ok(
+  (select result ->> 'releasedAt' is null from operation_results where name = 'assessment'),
+  'auto-release assessment remains a draft until a score is saved'
+);
+
+select lives_ok(
+  $$
+    select save_score(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'id')::uuid from operation_results where name = 'assessment'),
+      (select id from app_users where email = 'ana@example.invalid'),
+      18,
+      'Good work',
+      ''
+    )
+  $$,
+  'teacher can save an auto-released score'
+);
+
+select ok(
+  (
+    select s.updated_after_release_at is null
+      and a.released_at is not null
+    from scores s
+    join assessments a on a.id = s.assessment_id
+    where a.id = (select (result ->> 'id')::uuid from operation_results where name = 'assessment')
+      and s.student_user_id = (select id from app_users where email = 'ana@example.invalid')
+  ),
+  'auto release is applied to the assessment without marking the initial score as an update'
+);
+
+select lives_ok(
+  $$
+    select set_teacher_class_auto_release(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      false
+    )
+  $$,
+  'class teacher can disable auto release'
+);
+
+select lives_ok(
+  $$
+    select release_teacher_assessment(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'id')::uuid from operation_results where name = 'assessment')
+    )
+  $$,
+  'release remains idempotent'
+);
+
+select is(
+  (
+    select jsonb_array_length(
+      get_teacher_workspace_data(
+        '10000000-0000-4000-8000-000000000101',
+        '10000000-0000-4000-8000-000000000301'
+      ) -> 'classes' -> 0 -> 'students'
+    )
+  ),
+  2,
+  'workspace load returns normalized students'
+);
+
+select is(
+  get_teacher_workspace_data(
+    '10000000-0000-4000-8000-000000000101',
+    '10000000-0000-4000-8000-000000000301'
+  ) -> 'classes' -> 0 -> 'assessments' -> 0 ->> 'categoryId',
+  'ww',
+  'workspace load exposes normalized category IDs'
+);
+
+select throws_ok(
+  $$
+    select get_teacher_workspace_data(
+      '10000000-0000-4000-8000-000000000201',
+      '10000000-0000-4000-8000-000000000301'
+    )
+  $$,
+  'P0002',
+  'workspace_not_found_or_forbidden',
+  'another teacher cannot load the workspace'
+);
+
+select finish();
+rollback;

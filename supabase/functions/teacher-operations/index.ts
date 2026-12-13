@@ -1,0 +1,130 @@
+import { resolveAppUser, serviceRequest } from '../_shared/auth.ts';
+import { json, responseContext } from '../_shared/http.ts';
+import {
+  isTeacherOperationInput,
+  isUuid,
+  type TeacherOperationInput,
+} from '../_shared/teacher_operations_input.ts';
+
+type RpcResult = { response: Response; payload?: unknown };
+
+const rpc = async (name: string, body: Record<string, unknown>): Promise<RpcResult> => {
+  const service = serviceRequest();
+  const response = await fetch(`${service.supabaseUrl}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: service.headers,
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) return { response };
+  return { response, payload: await response.json() };
+};
+
+const operation = (
+  actorUserId: string,
+  input: TeacherOperationInput,
+) => {
+  switch (input.action) {
+    case 'createClass':
+      return rpc('create_teacher_class', {
+        actor_user_id: actorUserId,
+        target_workspace_id: input.workspaceId,
+        subject_value: input.subject,
+        section_value: input.section,
+        school_year_value: input.schoolYear,
+        scheme_id_value: input.schemeId,
+        auto_release_value: input.autoRelease ?? false,
+      });
+    case 'addStudents':
+      return rpc('add_teacher_students', {
+        actor_user_id: actorUserId,
+        target_class_id: input.classId,
+        students_value: input.students,
+      });
+    case 'createAssessment':
+      return rpc('create_teacher_assessment', {
+        actor_user_id: actorUserId,
+        target_class_id: input.classId,
+        target_period_id: input.periodId,
+        title_value: input.title,
+        category_id_value: input.categoryId,
+        max_points_value: input.maxPoints,
+      });
+    case 'releaseAssessment':
+      return rpc('release_teacher_assessment', {
+        actor_user_id: actorUserId,
+        target_assessment_id: input.assessmentId,
+      });
+    case 'setAutoRelease':
+      return rpc('set_teacher_class_auto_release', {
+        actor_user_id: actorUserId,
+        target_class_id: input.classId,
+        auto_release_value: input.autoRelease,
+      });
+  }
+};
+
+Deno.serve(async (request) => {
+  const { headers, forbiddenOrigin } = responseContext(request);
+  if (forbiddenOrigin) return json({ error: 'origin_not_allowed' }, { status: 403, headers });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'GET' && request.method !== 'POST') {
+    return json(
+      { error: 'method_not_allowed' },
+      { status: 405, headers: { ...headers, allow: 'GET, POST, OPTIONS' } },
+    );
+  }
+
+  try {
+    const user = await resolveAppUser(request, headers);
+    if (user instanceof Response) return user;
+
+    if (request.method === 'GET') {
+      const workspaceId = new URL(request.url).searchParams.get('workspaceId');
+      if (!isUuid(workspaceId)) {
+        return json({ error: 'invalid_request' }, { status: 400, headers });
+      }
+      const result = await rpc('get_teacher_workspace_data', {
+        actor_user_id: user.id,
+        target_workspace_id: workspaceId,
+      });
+      if (!result.response.ok) {
+        const detail = await result.response.text();
+        console.error('Failed to load teacher workspace', result.response.status, detail);
+        return json(
+          { error: detail.includes('forbidden') ? 'workspace_forbidden' : 'workspace_load_failed' },
+          { status: detail.includes('forbidden') ? 403 : 502, headers },
+        );
+      }
+      return json(result.payload, { headers });
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: 'invalid_json' }, { status: 400, headers });
+    }
+    if (!isTeacherOperationInput(body)) {
+      return json({ error: 'invalid_request' }, { status: 400, headers });
+    }
+
+    const result = await operation(user.id, body);
+    if (!result.response.ok) {
+      const detail = await result.response.text();
+      console.error(`Failed teacher operation ${body.action}`, result.response.status, detail);
+      if (detail.includes('forbidden')) {
+        return json({ error: 'teacher_operation_forbidden' }, { status: 403, headers });
+      }
+      return json(
+        { error: result.response.status >= 400 && result.response.status < 500
+          ? 'teacher_operation_rejected'
+          : 'teacher_operation_failed' },
+        { status: result.response.status >= 400 && result.response.status < 500 ? 422 : 502, headers },
+      );
+    }
+    return json(result.payload, { headers });
+  } catch (error) {
+    console.error('Unhandled teacher operations request failure', error);
+    return json({ error: 'internal_error' }, { status: 500, headers });
+  }
+});
