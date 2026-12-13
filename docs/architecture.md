@@ -33,7 +33,7 @@ and changes the same `DemoState` through `useStore()`.
 flowchart TD
     Main["src/main.tsx"] --> Provider["StoreProvider"]
     Provider --> State["DemoState + reducer"]
-    Provider --> Save["Local and optional database persistence"]
+    Provider --> Save["Local demo or normalized production data"]
     Provider --> Router["HashRouter / App routes"]
     Router --> Layout["Shared layout"]
     Layout --> Pages["Role-specific pages"]
@@ -130,41 +130,31 @@ At startup, the store parses and validates a version-3 snapshot. Corrupt data
 falls back to fresh demo data. A storage failure is visible in the layout and
 does not crash the UI.
 
-### Signed-in snapshot sync
+### Signed-in teacher pilot
 
-After sign-in, `StoreProvider` can keep one workspace snapshot synchronized:
+After sign-in, `StoreProvider` loads normalized workspace records through one
+application-owned endpoint and maps them into the existing teacher read models:
 
 ```mermaid
 sequenceDiagram
     participant Store
     participant API as src/api/production
-    participant Function as workspace-state
+    participant Function as teacher-operations
     participant DB as PostgreSQL RPC
 
     Store->>API: load workspaces
-    alt multiple workspaces
-        Store->>Store: ask user to choose
-    end
-    Store->>API: GET workspace-state
+    Store->>API: GET teacher-operations
     API->>Function: bearer token
     Function->>Function: resolve and authorize app user
-    Function->>DB: get_workspace_state
-    DB-->>Function: state + updatedAt
-    Function-->>Store: snapshot
-    alt browser and database differ
-        Store->>Store: pause and show conflict choice
-    end
-    Store->>API: PUT after a 300 ms debounce
-    API->>Function: expectedUpdatedAt + state
-    Function->>DB: save_workspace_state
-    DB-->>Store: new updatedAt
+    Function->>DB: load_teacher_workspace
+    DB-->>Function: authorized normalized records
+    Function-->>Store: workspace, classes, roster, assessments and scores
 ```
 
-Writes are serialized through a promise queue, while `expectedUpdatedAt`
-provides optimistic concurrency. A stale write receives `409`, pauses saves,
-loads the newest snapshot, and asks the user to keep either the browser or
-database copy. This protects the demo from silent multi-tab overwrites, but it
-is not a replacement for record-level production concurrency.
+Teacher screens call focused operations for class, roster, assessment, release,
+auto-release and score changes. After a successful operation, the store reloads
+the authorized workspace. Synthetic roster entries do not receive invitations or
+authenticate as students in this pilot.
 
 ## Backend boundary
 
@@ -201,6 +191,7 @@ limited to the server role.
 | `workspaces` | Return workspaces/classes/assessments the teacher may test |
 | `workspace-state` | Load or save the version-3 demo JSON snapshot with conflict detection |
 | `save-score` | Validate and transactionally save a normalized score plus audit event |
+| `teacher-operations` | Load a normalized teacher workspace and perform class, roster and assessment operations |
 
 ## Relational data model
 
@@ -280,8 +271,8 @@ flowchart LR
 
 The following are deliberate limitations:
 
-- the complete snapshot is development convenience, not a synchronization
-  protocol for a production application
+- the complete snapshot endpoint is retained for development history but is not
+  used by the signed-in teacher screens
 - role switching is not a security control
 - attendance and principal/behavior permissions are not production-approved
 - DepEd-style grading values are placeholders

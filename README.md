@@ -3,10 +3,9 @@
 A React + TypeScript gradebook prototype for teachers and students at Philippine
 private high schools.
 
-> **Do not enter real student data.** The main application is a fake-data
-> prototype. Its browser state is stored in `localStorage`; an optional
-> development-only Supabase integration can sync that state to an authenticated
-> test workspace.
+> **Do not enter real student data.** Unsigned visitors use a fake-data
+> prototype stored in `localStorage`. The signed-in teacher pilot uses
+> normalized Supabase records, but is still limited to synthetic data.
 
 [Live demo](https://mithx1.github.io/teacher/)
 
@@ -20,7 +19,8 @@ npm run dev
 ```
 
 Open <http://localhost:5173>. The prototype does not require Supabase for its
-teacher, student, attendance, or referral screens.
+teacher, student, attendance, or referral screens. The teacher pilot requires
+the configured Supabase project.
 
 ```sh
 npm test         # React, reducer, selector, grading, and import tests
@@ -62,9 +62,9 @@ Package versions are locked in `package-lock.json`; CI installs them with
 You can use the fake-data demo at
 <https://mithx1.github.io/teacher/> without registering.
 
-The separate `#/production` page can create a **development Supabase account**
-when signup is enabled for the configured hosted project. It is not a public
-production gradebook service:
+The `#/production` page can create a **development Supabase teacher account**
+when signup is enabled for the configured hosted project. It is a synthetic-data
+pilot, not a public production gradebook service:
 
 - use test information only, not real student names, grades, attendance, or
   behavior records;
@@ -74,54 +74,42 @@ production gradebook service:
   described in [the development guide](docs/development.md#run-the-browser-against-supabase);
 - newly confirmed users receive a test application profile and development
   workspace;
-- changes made after sign-in can sync to that development project's database;
+- after sign-in, the teacher can create classes, roster entries, assessments and
+  scores in normalized development database records;
 - backups, privacy controls, recovery, retention, and production operations have
   not been approved for real users.
 
-For now, open the live page as a product demo. Do not rely on the registration
-flow as a working service for a school or students.
+For now, use the live link with invented names and grades only. There is no
+student sign-in, invitation delivery, guardian access, or official school record
+workflow yet.
 
 ### What a new demo account gets
 
 The current flow is:
 
-1. Your friend opens `#/production` and creates a test account with a personal
+1. Your friend opens `#/production` and creates a test account with a test
    email address.
 2. She confirms the email if the hosted Auth project requires confirmation,
    then signs in.
 3. The backend provisions an application profile and a development workspace.
-4. The React app already contains the bundled fake state, including example
-   classes, students, assessments, grades, attendance, and referrals. It is
-   **not a blank workspace**.
-5. If that development workspace has no saved snapshot yet, the app saves the
-   current browser state to the database. A later login can restore that saved
-   snapshot.
-
-This means the friend can explore immediately using the sample data. There is
-currently no “start from blank” or “delete sample data” workflow.
-
-When she adds students through the teacher **Roster** screen, those additions
-are added to the fake `DemoState` and, once signed in, are included in the full
-autosaved JSON snapshot. After autosave finishes, a later login can retain
-those additions.
+4. She selects **Open my classes** and sees only her authorized workspace.
+5. She creates a class, adds synthetic students, creates an assessment, and
+   enters scores. Successful writes are reloaded from the normalized database.
 
 Important limits:
 
-- A roster entry is not a Supabase student account.
+- A roster entry is a development application record, not a Supabase student
+  account.
 - Roster import does not currently send an invitation email.
-- The student role switch is a simulation and does not sign in as that roster
-  student.
-- Production relational tables are not populated by demo roster import.
-- Logging in from a different browser can show a conflict if that browser's
-  demo snapshot differs from the database snapshot. The user must choose
-  **Use database copy** or **Keep browser copy**.
-- The relational score tester on `#/production` only works when that
-  workspace already has normalized seeded classes, enrollments, and
-  assessments; a newly provisioned workspace is not pre-seeded for that test.
+- The unsigned **View as Student** switch is only a simulation. Signed-in
+  students and roster invitations are not enabled.
+- Attendance and behavior-referral production tables are not populated by the
+  pilot.
+- Sign-out restores the unsigned browser demo without copying pilot records to
+  `localStorage`.
 
-In short: the current live flow is suitable for showing the interface and
-retaining prototype edits, but it is not yet a teacher onboarding flow for
-real classes and student logins.
+In short: the signed-in flow can validate the core teacher gradebook workflow,
+but it is not approved for real classes or student logins.
 
 ## What to try
 
@@ -171,74 +159,56 @@ flowchart LR
     UI --> Selectors["Selectors / read models"]
     Store --> Browser["localStorage"]
     Selectors --> Grading["Pure grading engine"]
-    Store -. signed-in optional sync .-> API["src/api adapters"]
+    Store -. signed-in focused operations .-> API["src/api adapters"]
     API --> Edge["Supabase Edge Functions"]
     Edge --> SQL["PostgreSQL functions and tables"]
 ```
 
 See [Architecture](docs/architecture.md) for the request flow, data model,
-security boundary, and sync conflict rules. See
+security boundary, and persistence rules. See
 [Development guide](docs/development.md) for setup, Supabase, testing, and
 common change paths.
 
 ## Prototype and production-slice distinction
 
-The project currently contains two persistence experiments:
+The project contains two distinct modes:
 
-1. **Prototype state:** the complete `DemoState` object. It always saves to
-   browser `localStorage`; after a Supabase sign-in it also autosaves as a
-   workspace JSON snapshot.
-2. **Relational score slice:** `#/production` can call a protected `save-score`
-   endpoint. That path uses normalized PostgreSQL records and writes a score
-   plus its audit event transactionally.
+1. **Unsigned prototype:** the complete `DemoState` object saves to browser
+   `localStorage`.
+2. **Signed-in teacher pilot:** focused API operations write normalized
+   workspaces, classes, synthetic roster entries, assessments and scores. Score
+   writes and audit events commit in one transaction.
 
 The role switch in the header is only a simulation. It is not authentication or
-authorization. Do not treat either persistence experiment as ready for real
-student records.
+authorization. Do not treat either mode as ready for real student records.
 
 ### Database save status by feature
 
-“Demo snapshot” means the complete version-3 browser state is saved as one JSON
-document in `workspace_state_snapshots`. “Relational” means the feature writes
-purpose-built database rows through the normalized production schema.
-
-| Feature or record | Saved in browser | Saved to demo snapshot after sign-in | Saved relationally |
-|---|:---:|:---:|:---:|
-| Simulated role and selected teacher/student | Yes | Yes | No |
-| Teacher roster changes in the demo | Yes | Yes | No |
-| Newly added demo assessments | Yes | Yes | No |
-| Demo scores and comments | Yes | Yes | No |
-| Draft/released and automatic-release state | Yes | Yes | No |
-| Student New/Updated read state | Yes | Yes | No |
-| Scheduled attendance | Yes | Yes | No |
-| Behavior referrals and stage history | Yes | Yes | No |
-| Supabase Auth account/session | Session in browser | Supabase Auth database | N/A |
-| Application profile and first development workspace | No | No | Yes |
-| Workspace/class/assessment data used by `#/production` | No | No | Yes, after development seeding |
-| Score submitted from the relational tester | No | No | Yes, with audit event |
-
-The main demo screens read and write the browser store. Their changes only
-reach the database as part of the whole snapshot when database sync is active.
-The relational `#/production` score tester does not update the main demo's
-score state.
+| Feature or record | Unsigned browser demo | Signed-in teacher pilot |
+|---|:---:|:---:|
+| Teacher roster | Browser only | Normalized database records |
+| Classes and assessments | Browser only | Normalized database records |
+| Scores and comments | Browser only | Normalized database records with audit events |
+| Draft/released and automatic release | Browser only | Normalized database records |
+| Student New/Updated read state | Browser simulation only | Not implemented |
+| Scheduled attendance | Browser only | Not implemented |
+| Behavior referrals | Browser only | Not implemented |
+| Supabase Auth account/session | N/A | Session + application profile |
 
 Not yet connected to persistence:
 
 - student invitation emails or independent student logins
-- creating real normalized classes, rosters, or assessments from the demo UI
 - saving attendance or behavior referrals in normalized production tables
 - production grade-release, quarter-lock, export, account-recovery, and
   notification workflows
 
-When deciding whether something “is in the database,” first distinguish the
-development JSON snapshot from a normalized feature implementation. The
-snapshot is useful for demo continuity but is not the production model.
+The legacy workspace-snapshot endpoint remains in the repository for development
+history, but the signed-in teacher screens no longer use it.
 
 ## Production connection
 
-The `#/production` route demonstrates sign-up/sign-in, profile provisioning,
-workspace discovery, conflict-aware snapshot autosave, and a one-score database
-write.
+The `#/production` route provides sign-up/sign-in, profile provisioning,
+workspace discovery, and entry into the normalized teacher workflow.
 
 Copy `.env.example` to `.env.local` and provide:
 

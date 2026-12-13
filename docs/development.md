@@ -31,8 +31,8 @@ npm run build
 Backend checks used by CI:
 
 ```sh
-deno test supabase/functions/_shared/save_score_input_test.ts supabase/functions/_shared/workspace_state_input_test.ts
-deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/workspace-state/index.ts
+deno test supabase/functions/_shared/*_test.ts
+deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/workspace-state/index.ts supabase/functions/teacher-operations/index.ts
 npm exec supabase -- start
 npm exec supabase -- test db
 ```
@@ -117,7 +117,7 @@ the local or hosted project's public values. Restart Vite after changing them.
 For a hosted development project:
 
 - deploy migrations with the Supabase workflow approved for that project
-- deploy the four Edge Functions
+- deploy the Edge Functions
 - configure Auth and CORS/allowed origins
 - provide `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only to Edge Functions
 - never copy the service-role key into a `VITE_*` variable
@@ -137,6 +137,46 @@ The allow-list is currently explicit in
 to another origin. CORS is not authorization; bearer-token and database checks
 remain required.
 
+### Deploy the teacher pilot to the linked hosted project
+
+The repository is already linked to project ref `ofdrevkaeknecspfhhka`. Run
+from the repository root:
+
+```sh
+npm exec supabase -- login
+npm exec supabase -- link --project-ref ofdrevkaeknecspfhhka
+npm exec supabase -- db push --remote
+npm exec supabase -- functions deploy me --project-ref ofdrevkaeknecspfhhka
+npm exec supabase -- functions deploy workspaces --project-ref ofdrevkaeknecspfhhka
+npm exec supabase -- functions deploy save-score --project-ref ofdrevkaeknecspfhhka
+npm exec supabase -- functions deploy teacher-operations --project-ref ofdrevkaeknecspfhhka
+```
+
+Apply the migrations before deploying the Edge Functions. The functions cannot
+succeed until their SQL functions and tables exist. `workspace-state` is not
+needed by the teacher pilot. After deployment:
+
+```sh
+npm exec supabase -- db diff --remote
+```
+
+The hosted Supabase Auth project must also have:
+
+- email confirmations enabled;
+- Site URL `https://mithx1.github.io/teacher/`;
+- that same URL in the redirect allow-list;
+- a configured production SMTP sender;
+- rate limits and signup settings reviewed in the Supabase dashboard.
+
+The GitHub repository also needs Actions variables named
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Use the hosted
+project's public values. After these values, the migration, and the functions
+are ready, push the code to `main` so the existing Pages workflow deploys the
+frontend.
+
+Do not deploy with real student data until those settings and the production
+privacy requirements in `docs/mvp-scope.md` are complete.
+
 ### Use the production page
 
 Open `/#/production`.
@@ -144,20 +184,20 @@ Open `/#/production`.
 1. Create a test account and complete the project's confirmation flow.
 2. Sign in.
 3. The backend provisions/maps the application user and first workspace.
-4. Return to a demo route to exercise full snapshot autosave.
-5. Use the relational score tester only after its seed data exists.
-
-The snapshot tester and relational score tester are separate: saving the
-snapshot does not create normalized classes, assessments, or scores.
+4. Select **Open my classes**.
+5. Add a class, synthetic roster, and assessment, then enter scores.
+6. Refresh and confirm the normalized records are still present.
 
 ## State, conflicts, and resets
 
 - `localStorage` key: `gradebook-demo-v3`
 - Auth session: `sessionStorage` key `gradebook-production-auth`
-- Snapshot writes: debounced by 300 ms and serialized
-- Snapshot conflict: compare the server `updatedAt` value and pause saves
-- Reset demo: replaces only the browser state; if database sync is active, that
-  reset state can subsequently become the selected saved copy
+- Signed-in teacher writes: one focused Edge Function operation, then a reload
+- Snapshot writes: legacy development-only endpoint, not used by signed-in
+  teacher screens
+- Reset demo: replaces only unsigned browser demo state
+- Sign-out: restores the unsigned browser demo instead of copying production
+  records into `localStorage`
 
 Do not clear local storage as a general troubleshooting step without warning a
 developer that their fake prototype edits may be lost.
