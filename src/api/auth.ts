@@ -22,6 +22,13 @@ const notifySessionChanged = () => {
   }
 };
 
+const clearStoredSession = () => {
+  sessionStorage.removeItem(SESSION_KEY);
+  notifySessionChanged();
+};
+
+let refreshInFlight: { refreshToken: string; promise: Promise<AuthSession> } | null = null;
+
 export function loadAuthSession(): AuthSession | null {
   if (typeof sessionStorage === 'undefined') return null;
   const raw = sessionStorage.getItem(SESSION_KEY);
@@ -122,6 +129,26 @@ export function handleConfirmationRedirect(): void {
 
 export async function refreshAuthSession(session: AuthSession): Promise<AuthSession> {
   if (session.expiresAt - Date.now() > 60_000) return session;
+  const inFlight =
+    refreshInFlight?.refreshToken === session.refreshToken
+      ? refreshInFlight.promise
+      : refreshRemoteSession(session);
+  refreshInFlight ??= { refreshToken: session.refreshToken, promise: inFlight };
+  if (refreshInFlight.refreshToken !== session.refreshToken) {
+    refreshInFlight = { refreshToken: session.refreshToken, promise: inFlight };
+  }
+  try {
+    const refreshed = await inFlight;
+    session.accessToken = refreshed.accessToken;
+    session.refreshToken = refreshed.refreshToken;
+    session.expiresAt = refreshed.expiresAt;
+    return session;
+  } finally {
+    if (refreshInFlight?.promise === inFlight) refreshInFlight = null;
+  }
+}
+
+async function refreshRemoteSession(session: AuthSession): Promise<AuthSession> {
   const config = requireConfiguration();
   const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
     method: 'POST',
@@ -132,27 +159,36 @@ export async function refreshAuthSession(session: AuthSession): Promise<AuthSess
     body: JSON.stringify({ refresh_token: session.refreshToken }),
   });
   if (!response.ok) {
-    sessionStorage.removeItem(SESSION_KEY);
-    throw new Error('Your session expired. Sign in again.');
+    if (response.status === 400 || response.status === 401 || response.status === 403) {
+      clearStoredSession();
+      throw new Error('Your session expired. Sign in again.');
+    }
+    throw new Error(`The authentication service is unavailable (${response.status}). Try again.`);
   }
-  const result = await response.json() as {
-    access_token?: string;
-    refresh_token?: string;
-    expires_in?: number;
-  };
-  if (
-    !result.access_token ||
-    !result.refresh_token ||
-    typeof result.expires_in !== 'number'
-  ) {
-    sessionStorage.removeItem(SESSION_KEY);
-    throw new Error('The authentication service returned an invalid response.');
+  try {
+    const result = await response.json() as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
+    if (
+      !result.access_token ||
+      !result.refresh_token ||
+      typeof result.expires_in !== 'number'
+    ) {
+      throw new Error('The authentication service returned an invalid response.');
+    }
+    const refreshed = {
+      accessToken: result.access_token,
+      refreshToken: result.refresh_token,
+      expiresAt: Date.now() + result.expires_in * 1000,
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(refreshed));
+    return refreshed;
+  } catch (error) {
+    clearStoredSession();
+    throw error;
   }
-  session.accessToken = result.access_token;
-  session.refreshToken = result.refresh_token;
-  session.expiresAt = Date.now() + result.expires_in * 1000;
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
 }
 
 export async function signOut(session: AuthSession): Promise<void> {

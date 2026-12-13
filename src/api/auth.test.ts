@@ -109,6 +109,82 @@ describe('production auth', () => {
     );
   });
 
+  it('shares one refresh across concurrent requests', async () => {
+    const { refreshAuthSession } = await import('./auth');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      access_token: 'new-access',
+      refresh_token: 'new-refresh',
+      expires_in: 3600,
+    }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const sessions = [
+      {
+        accessToken: 'old-access-a',
+        refreshToken: 'old-refresh-a',
+        expiresAt: Date.now() + 10,
+      },
+      {
+        accessToken: 'old-access-b',
+        refreshToken: 'old-refresh-a',
+        expiresAt: Date.now() + 10,
+      },
+    ];
+
+    await Promise.all(sessions.map((session) => refreshAuthSession(session)));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sessions.map((session) => session.accessToken)).toEqual(['new-access', 'new-access']);
+    expect(sessions.map((session) => session.refreshToken)).toEqual(['new-refresh', 'new-refresh']);
+  });
+
+  it('notifies the UI when token refresh ends the session', async () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal('window', { dispatchEvent });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 401 })));
+    sessionStorage.setItem('gradebook-production-auth', '{"saved":true}');
+    const { refreshAuthSession } = await import('./auth');
+
+    await expect(refreshAuthSession({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: Date.now() + 10,
+    })).rejects.toThrow('session expired');
+
+    expect(sessionStorage.getItem('gradebook-production-auth')).toBeNull();
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps sign-in state during a temporary refresh network failure', async () => {
+    const { refreshAuthSession } = await import('./auth');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Offline')));
+    sessionStorage.setItem('gradebook-production-auth', '{"saved":true}');
+
+    await expect(refreshAuthSession({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: Date.now() + 10,
+    })).rejects.toThrow('Offline');
+
+    expect(sessionStorage.getItem('gradebook-production-auth')).toBe('{"saved":true}');
+  });
+
+  it.each([429, 500, 503])(
+    'keeps sign-in state when refresh returns %s',
+    async (status) => {
+      const { refreshAuthSession } = await import('./auth');
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })));
+      sessionStorage.setItem('gradebook-production-auth', '{"saved":true}');
+
+      await expect(refreshAuthSession({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        expiresAt: Date.now() + 10,
+      })).rejects.toThrow(`unavailable (${status})`);
+
+      expect(sessionStorage.getItem('gradebook-production-auth')).toBe('{"saved":true}');
+    },
+  );
+
   it('clears local sign-in state when remote sign-out fails', async () => {
     const { signOut } = await import('./auth');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));

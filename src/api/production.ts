@@ -65,11 +65,11 @@ async function request<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  await refreshAuthSession(session);
+  const refreshed = await refreshAuthSession(session);
   const response = await fetch(endpoint(path), {
     ...init,
     headers: {
-      authorization: `Bearer ${session.accessToken}`,
+      authorization: `Bearer ${refreshed.accessToken}`,
       ...init.headers,
     },
   });

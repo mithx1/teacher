@@ -3,6 +3,7 @@ import { Button } from 'react-aria-components';
 import { useSearchParams } from 'react-router';
 import { PageHeading, Status, usePageTitle } from '../components/common';
 import {
+  AUTH_SESSION_CHANGE_EVENT,
   loadAuthSession,
   productionConnectionConfigured,
   signIn,
@@ -27,6 +28,20 @@ export function ProductionPage() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [loadingSession, setLoadingSession] = useState(Boolean(session));
+
+  useEffect(() => {
+    const syncSession = () => {
+      const next = loadAuthSession();
+      setSession(next);
+      if (!next) {
+        setProfile(null);
+        setWorkspaces([]);
+        setStatus('');
+      }
+    };
+    window.addEventListener(AUTH_SESSION_CHANGE_EVENT, syncSession);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGE_EVENT, syncSession);
+  }, []);
 
   useEffect(() => {
     if (!session) return;
