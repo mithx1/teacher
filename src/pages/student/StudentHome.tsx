@@ -32,7 +32,11 @@ export function StudentHome() {
                 </Link>
               </h2>
               {view.breakdown.grade === null ? (
-                <p>No grades released yet.</p>
+                <p>
+                  {view.releasedCount === 0
+                    ? 'No grades released yet.'
+                    : 'Released assessments have not been scored yet.'}
+                </p>
               ) : (
                 <p className="grade-line">
                   {period} so far: <strong className="grade-inline">{view.breakdown.grade}</strong>{' '}
@@ -40,7 +44,7 @@ export function StudentHome() {
                 </p>
               )}
               <p className="muted small-text">
-                Based on {view.releasedCount} of {view.totalCount} assessments
+                Based on {view.breakdown.countedAssessments} scored assessments out of {view.totalCount} created
               </p>
               {view.newCount > 0 && <Badge tone="new">{view.newCount} new</Badge>}
             </li>

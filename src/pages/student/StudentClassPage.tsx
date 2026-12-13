@@ -33,7 +33,8 @@ function StudentClass({ studentId }: { studentId: string }) {
   const scheme = getTemplate(cls.schemeId);
   const { breakdown } = view;
   const periodName = cls.periods.find((p) => p.id === periodId)?.name ?? '';
-  const remaining = view.totalCount - view.releasedCount;
+  const unreleasedCount = view.totalCount - view.releasedCount;
+  const releasedWithoutScore = view.releasedCount - breakdown.countedAssessments;
 
   return (
     <>
@@ -51,7 +52,11 @@ function StudentClass({ studentId }: { studentId: string }) {
       <section className="grade-card" aria-labelledby="sofar-h">
         <h2 id="sofar-h">{periodName} so far</h2>
         {breakdown.grade === null ? (
-          <p>No grades released yet for {periodName}.</p>
+          <p>
+            {view.releasedCount === 0
+              ? `No grades released yet for ${periodName}.`
+              : 'Released assessments have not been scored yet.'}
+          </p>
         ) : (
           <>
             <p className="big-grade">
@@ -63,8 +68,11 @@ function StudentClass({ studentId }: { studentId: string }) {
               {breakdown.passed === false && <> · below the passing grade of {scheme.passingGrade}</>}
             </p>
             <p className="muted">
-              Based on {view.releasedCount} of {view.totalCount} assessments
-              {remaining > 0 && <>. {remaining} more to come, so this can still change</>}.
+              Based on {breakdown.countedAssessments} scored assessments out of {view.totalCount} created.
+              {releasedWithoutScore > 0 && (
+                <> {releasedWithoutScore} released {releasedWithoutScore === 1 ? 'assessment has' : 'assessments have'} no score yet.</>
+              )}
+              {unreleasedCount > 0 && <> {unreleasedCount} {unreleasedCount === 1 ? 'assessment is' : 'assessments are'} not released yet.</>}
             </p>
             <details>
               <summary>How is this calculated?</summary>
