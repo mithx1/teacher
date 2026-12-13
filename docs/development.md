@@ -33,8 +33,8 @@ Backend checks used by CI:
 ```sh
 deno test supabase/functions/_shared/save_score_input_test.ts supabase/functions/_shared/workspace_state_input_test.ts
 deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/workspace-state/index.ts
-supabase start
-supabase test db
+npm exec supabase -- start
+npm exec supabase -- test db
 ```
 
 If a test depends on a local browser API or a reducer, prefer focused Vitest
@@ -93,8 +93,8 @@ seed SQL is under `db/dev/` and can be applied deliberately when needed.
 ### Start locally
 
 ```sh
-supabase start
-supabase status
+npm exec supabase -- start
+npm exec supabase -- status
 ```
 
 The usual local services are:

@@ -29,11 +29,8 @@ jobs:
           deno-version: v2.x
       - run: deno test supabase/functions/_shared/save_score_input_test.ts supabase/functions/_shared/workspace_state_input_test.ts
       - run: deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/workspace-state/index.ts
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 3.4.0
-      - run: supabase start
-      - run: supabase test db
+      - run: npm exec supabase -- start
+      - run: npm exec supabase -- test db
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}

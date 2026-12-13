@@ -48,7 +48,7 @@ Development tools:
 | Vite | 8.3.8 | Development server and production build |
 | Vitest | 5.1.1 | Frontend and domain tests |
 | Deno 2 | CI-managed | Edge Function tests and type checking |
-| Supabase CLI 3.4.0 | CI-managed | Local database and database tests |
+| Supabase CLI 3.6.0 | Development dependency | Local database and database tests |
 
 The browser does not install the Supabase JavaScript SDK or query database
 tables directly. It calls Supabase Auth and Edge Function HTTP endpoints through
@@ -261,7 +261,7 @@ Pushes and pull requests run:
 1. `npm test`
 2. Deno tests for Edge Function input validation
 3. `deno check` for Edge Functions
-4. A local Supabase database start and `supabase test db`
+4. A local Supabase database start and `npm exec supabase -- test db`
 5. `npm run build`
 
 Successful builds on `main` deploy `dist/` to GitHub Pages. Vite uses a relative
