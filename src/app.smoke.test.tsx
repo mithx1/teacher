@@ -1,20 +1,24 @@
 // Smoke test: every route renders with the demo data without throwing,
 // and the student view never shows draft assessments.
-import { renderToString } from 'react-dom/server';
+import { renderToReadableStream, renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AppRoutes } from './App';
+import { RouteErrorBoundary } from './components/Layout';
 import { StoreProvider } from './data/store';
 import { createDemoState } from './data/demoData';
 
-const render = (path: string, activeTeacherId = 't1') =>
-  renderToString(
+const render = async (path: string, activeTeacherId = 't1') => {
+  const stream = await renderToReadableStream(
     <StoreProvider initialState={{ ...createDemoState(), activeTeacherId }}>
       <MemoryRouter initialEntries={[path]}>
         <AppRoutes />
       </MemoryRouter>
     </StoreProvider>,
   );
+  await stream.allReady;
+  return new Response(stream).text();
+};
 
 describe('routes render', () => {
   it.each([
@@ -31,36 +35,45 @@ describe('routes render', () => {
     '/principal',
     '/production',
     '/nope',
-  ])('%s', (path) => {
-    const html = render(path);
+  ])('%s', async (path) => {
+    const html = await render(path);
     expect(html).toContain('Demo with fake data');
     expect(html).toContain('<h1');
   });
 
-  it('teacher gradebook shows drafts and grades', () => {
-    const html = render('/teacher/classes/math9-rizal');
+  it('shows recovery UI after a route render fails', () => {
+    const boundary = new RouteErrorBoundary({ children: null });
+    boundary.state = RouteErrorBoundary.getDerivedStateFromError();
+    const html = renderToString(boundary.render());
+
+    expect(html).toContain('This page could not be loaded');
+    expect(html).toContain('Reload page');
+  });
+
+  it('teacher gradebook shows drafts and grades', async () => {
+    const html = await render('/teacher/classes/math9-rizal');
     expect(html).toContain('Seatwork 1');
     expect(html).toContain('Draft');
   });
 
-  it('does not show one teacher another teacher’s class route', () => {
-    expect(render('/teacher/classes/eng9-rizal', 't1')).toContain('Page not found');
-    expect(render('/teacher/classes/math9-rizal', 't2')).toContain('Page not found');
+  it('does not show one teacher another teacher’s class route', async () => {
+    expect(await render('/teacher/classes/eng9-rizal', 't1')).toContain('Page not found');
+    expect(await render('/teacher/classes/math9-rizal', 't2')).toContain('Page not found');
   });
 
-  it('student view shows only released work, with "so far" context and markers', () => {
-    const html = render('/student/classes/math9-rizal');
+  it('student view shows only released work, with "so far" context and markers', async () => {
+    const html = await render('/student/classes/math9-rizal');
     expect(html).toContain('Quiz 1: Quadratic equations');
     expect(html).not.toContain('Seatwork 1');
     expect(html).not.toContain('Quarterly exam');
-    expect(html).toContain('Based on <!-- -->3<!-- --> of <!-- -->6<!-- --> assessments');
+    expect(html).toContain('Based on <!-- -->3<!-- --> scored assessments out of <!-- -->6<!-- --> created.');
     expect(html).toContain('Updated');
     expect(html).toContain('New');
     expect(html).toContain('Re-checked item 7');
   });
 
-  it('shows schedule-based attendance and earlier-period alerts', () => {
-    const html = render('/teacher/classes/eng9-rizal/attendance', 't2');
+  it('shows schedule-based attendance and earlier-period alerts', async () => {
+    const html = await render('/teacher/classes/eng9-rizal/attendance', 't2');
     expect(html).toContain('Period roll call');
     expect(html).toContain('Room 204');
     expect(html).toContain('Maria Santos');
@@ -69,8 +82,8 @@ describe('routes render', () => {
     expect(html).toContain('Not marked');
   });
 
-  it('student attendance shows only the selected student’s own schedule and status', () => {
-    const html = render('/student/attendance');
+  it('student attendance shows only the selected student’s own schedule and status', async () => {
+    const html = await render('/student/attendance');
     expect(html).toContain('My attendance');
     expect(html).toContain('Mathematics 9');
     expect(html).toContain('Present');
@@ -78,12 +91,12 @@ describe('routes render', () => {
     expect(html).toContain('Not marked');
   });
 
-  it('shows the behavior referral workflow to teachers and the principal', () => {
-    const teacherHtml = render('/teacher/behavior');
+  it('shows the behavior referral workflow to teachers and the principal', async () => {
+    const teacherHtml = await render('/teacher/behavior');
     expect(teacherHtml).toContain('Behavior / office referral');
     expect(teacherHtml).toContain('Add a report');
 
-    const principalHtml = render('/principal');
+    const principalHtml = await render('/principal');
     expect(principalHtml).toContain('Behavior referrals');
     expect(principalHtml).toContain('Principal action');
     expect(principalHtml).toContain('Current document and progress history');

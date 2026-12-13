@@ -1,19 +1,21 @@
+import { lazy } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { useStore } from './data/store';
-import { AssessmentPage } from './pages/teacher/AssessmentPage';
-import { AttendancePage } from './pages/teacher/AttendancePage';
-import { ClassPage } from './pages/teacher/ClassPage';
-import { RosterPage } from './pages/teacher/RosterPage';
-import { SchemePage } from './pages/teacher/SchemePage';
-import { TeacherHome } from './pages/teacher/TeacherHome';
-import { TeacherBehaviorPage } from './pages/teacher/BehaviorPage';
-import { PrincipalBehaviorPage } from './pages/principal/BehaviorPage';
-import { StudentClassPage } from './pages/student/StudentClassPage';
-import { StudentAttendancePage } from './pages/student/StudentAttendancePage';
-import { StudentHome } from './pages/student/StudentHome';
-import { NotFound } from './pages/NotFound';
-import { ProductionPage } from './pages/ProductionPage';
+
+const AssessmentPage = lazy(() => import('./pages/teacher/AssessmentPage').then((module) => ({ default: module.AssessmentPage })));
+const AttendancePage = lazy(() => import('./pages/teacher/AttendancePage').then((module) => ({ default: module.AttendancePage })));
+const ClassPage = lazy(() => import('./pages/teacher/ClassPage').then((module) => ({ default: module.ClassPage })));
+const RosterPage = lazy(() => import('./pages/teacher/RosterPage').then((module) => ({ default: module.RosterPage })));
+const SchemePage = lazy(() => import('./pages/teacher/SchemePage').then((module) => ({ default: module.SchemePage })));
+const TeacherHome = lazy(() => import('./pages/teacher/TeacherHome').then((module) => ({ default: module.TeacherHome })));
+const TeacherBehaviorPage = lazy(() => import('./pages/teacher/BehaviorPage').then((module) => ({ default: module.TeacherBehaviorPage })));
+const PrincipalBehaviorPage = lazy(() => import('./pages/principal/BehaviorPage').then((module) => ({ default: module.PrincipalBehaviorPage })));
+const StudentClassPage = lazy(() => import('./pages/student/StudentClassPage').then((module) => ({ default: module.StudentClassPage })));
+const StudentAttendancePage = lazy(() => import('./pages/student/StudentAttendancePage').then((module) => ({ default: module.StudentAttendancePage })));
+const StudentHome = lazy(() => import('./pages/student/StudentHome').then((module) => ({ default: module.StudentHome })));
+const NotFound = lazy(() => import('./pages/NotFound').then((module) => ({ default: module.NotFound })));
+const ProductionPage = lazy(() => import('./pages/ProductionPage').then((module) => ({ default: module.ProductionPage })));
 
 function Home() {
   const { state } = useStore();

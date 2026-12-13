@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Component, Suspense, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Label, Radio, RadioGroup } from 'react-aria-components';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useStore } from '../data/store';
@@ -25,16 +25,6 @@ export function Layout() {
       ? 'principal'
       : 'teacher';
   const mainRef = useRef<HTMLElement>(null);
-  const firstRender = useRef(true);
-
-  // Move focus to the new page's heading on navigation, so screen-reader and keyboard users land in context.
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    mainRef.current?.querySelector<HTMLElement>('h1')?.focus();
-  }, [location.pathname]);
 
   const switchRole = (value: string) => {
     const next = value as Role;
@@ -163,8 +153,44 @@ export function Layout() {
         </div>
       </header>
       <main id="main" ref={mainRef} tabIndex={-1}>
-        <Outlet />
+        <RouteErrorBoundary key={location.pathname}>
+          <Suspense fallback={<p role="status">Loading page…</p>}>
+            <RouteOutlet mainRef={mainRef} />
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
     </>
   );
+}
+
+function RouteOutlet({ mainRef }: { mainRef: RefObject<HTMLElement | null> }) {
+  const location = useLocation();
+  useEffect(() => {
+    mainRef.current?.querySelector<HTMLElement>('h1')?.focus();
+  }, [location.pathname, mainRef]);
+  return <Outlet />;
+}
+
+export class RouteErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section role="alert">
+        <h1 tabIndex={-1}>This page could not be loaded</h1>
+        <p>Check your connection, then reload the app.</p>
+        <button className="react-aria-Button primary" onClick={() => window.location.reload()}>
+          Reload page
+        </button>
+      </section>
+    );
+  }
 }
