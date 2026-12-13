@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from 'react-aria-components';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { PageHeading, Status, usePageTitle } from '../components/common';
 import {
   AUTH_SESSION_CHANGE_EVENT,
@@ -19,7 +19,8 @@ import {
 } from '../api/production';
 
 export function ProductionPage() {
-  usePageTitle('Production connection');
+  usePageTitle('Sign in');
+  const navigate = useNavigate();
   const [session, setSession] = useState<AuthSession | null>(loadAuthSession);
   const [profile, setProfile] = useState<ProductionProfile | null>(null);
   const [workspaces, setWorkspaces] = useState<ProductionWorkspace[]>([]);
@@ -76,6 +77,7 @@ export function ProductionPage() {
         onSignIn={async (email, password) => {
           setError('');
           setSession(await signIn(email, password));
+          navigate('/teacher', { replace: true });
         }}
         onSignUp={signUp}
       />
@@ -177,8 +179,8 @@ function SignInForm({
 
   return (
     <>
-      <PageHeading sub="Sign in or create a development Supabase account.">
-        Production connection
+      <PageHeading sub="Your classes, roster, assessments and grades.">
+        Sign in to Gradebook
       </PageHeading>
       <form className="card production-form" onSubmit={submit}>
         {register && (
@@ -226,6 +228,9 @@ function SignInForm({
           {register ? 'I already have an account' : 'Create a test account'}
         </Button>
       </form>
+      <p className="muted small-text">
+        Just looking around? <Link to="/teacher">Explore the fake-data demo</Link>.
+      </p>
     </>
   );
 }

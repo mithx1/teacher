@@ -33,7 +33,6 @@ describe('routes render', () => {
     '/student/attendance',
     '/student/classes/math9-rizal',
     '/principal',
-    '/production',
     '/nope',
   ])('%s', async (path) => {
     const html = await render(path);
@@ -48,6 +47,13 @@ describe('routes render', () => {
 
     expect(html).toContain('This page could not be loaded');
     expect(html).toContain('Reload page');
+  });
+
+  it('shows sign-in first and keeps the fake-data demo optional', async () => {
+    const html = await render('/production');
+    expect(html).toContain('Sign in to Gradebook');
+    expect(html).toContain('Explore the fake-data demo');
+    expect(html).not.toContain('Demo with fake data');
   });
 
   it('teacher gradebook shows drafts and grades', async () => {

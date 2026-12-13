@@ -19,8 +19,8 @@ const NotFound = lazy(() => import('./pages/NotFound').then((module) => ({ defau
 const ProductionPage = lazy(() => import('./pages/ProductionPage').then((module) => ({ default: module.ProductionPage })));
 
 function Home() {
-  const { state } = useStore();
-  return <Navigate to={state.role === 'student' ? '/student' : '/teacher'} replace />;
+  const { productionSession } = useStore();
+  return <Navigate to={productionSession ? '/teacher' : '/production'} replace />;
 }
 
 function PrototypeOnly({ children }: { children: ReactNode }) {

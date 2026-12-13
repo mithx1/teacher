@@ -19,6 +19,7 @@ export function Layout() {
   } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const authLandingPage = location.pathname === '/production' && !productionMode;
   const role: Role = location.pathname.startsWith('/student')
     ? 'student'
     : location.pathname.startsWith('/principal')
@@ -51,7 +52,7 @@ export function Layout() {
       >
         Skip to content
       </a>
-      <div className="demo-banner" role="note">
+      {!authLandingPage && <div className="demo-banner" role="note">
         <span>
           <strong>{productionMode ? 'Teacher pilot.' : 'Demo with fake data.'}</strong>{' '}
           {productionMode
@@ -97,11 +98,12 @@ export function Layout() {
             {productionMode ? 'Account' : 'Sign in for teacher pilot'}
           </Link>
         </div>
-      </div>
-      <header className="app-header">
+      </div>}
+      <header className={`app-header${authLandingPage ? ' auth-header' : ''}`}>
         <p className="brand">
-          Gradebook <span className="brand-tag">prototype</span>
+          Gradebook {!authLandingPage && <span className="brand-tag">prototype</span>}
         </p>
+        {!authLandingPage && (
         <div className="view-controls">
           {!productionMode && (
             <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
@@ -144,6 +146,7 @@ export function Layout() {
             </label>
           )}
         </div>
+        )}
       </header>
       <main id="main" ref={mainRef} tabIndex={-1}>
         <RouteErrorBoundary key={location.pathname}>
