@@ -129,7 +129,7 @@ function ScoreRow({
         </TextField>
         <TextField value={comment} onChange={setComment} onBlur={commit} className="react-aria-TextField comment-field">
           <Label>Comment for student (optional)</Label>
-          <TextArea rows={2} />
+          <TextArea rows={2} maxLength={2000} />
         </TextField>
       </fieldset>
     </li>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoState } from './demoData';
+import { studentClassView } from './selectors';
 import { isValidDemoState, persistDemoState, reducer } from './store';
 
 describe('demo store', () => {
@@ -36,6 +37,20 @@ describe('demo store', () => {
     })).toBe(false);
   });
 
+  it('rejects comments that persisted state cannot reload', () => {
+    const state = createDemoState();
+    const next = reducer(state, {
+      type: 'setScore',
+      assessmentId: 'm-quiz1',
+      studentId: 's1',
+      points: 16,
+      comment: 'x'.repeat(2001),
+    });
+
+    expect(next).toBe(state);
+    expect(isValidDemoState(next)).toBe(true);
+  });
+
   it('reports a failed localStorage write', () => {
     const state = createDemoState();
     const storage = {
@@ -44,6 +59,18 @@ describe('demo store', () => {
       },
     };
     expect(persistDemoState(state, storage)).toBe(false);
+  });
+
+  it('reports only scored released work in the student grade context', () => {
+    const state = createDemoState();
+    const classRoom = state.classes[0];
+    state.assessments.find((assessment) => assessment.id === 'm-seat1')!.releasedAt = '2026-11-30T00:00:00.000Z';
+    delete state.scores['m-seat1:s1'];
+
+    const view = studentClassView(state, 's1', classRoom, 'q1');
+
+    expect(view.releasedCount).toBe(4);
+    expect(view.breakdown.countedAssessments).toBe(3);
   });
 
   it('rejects malformed nested state before it reaches the UI', () => {

@@ -66,6 +66,7 @@ export function reducer(state: DemoState, action: Action): DemoState {
     case 'setScore': {
       const assessment = state.assessments.find((a) => a.id === action.assessmentId);
       if (!assessment) return state;
+      if (action.comment.length > 2000) return state;
       const cls = state.classes.find((c) => c.id === assessment.classId);
       const key = scoreKey(action.assessmentId, action.studentId);
       const prev = state.scores[key];
