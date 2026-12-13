@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, FieldError, Input, Label, TextArea, TextField } from 'react-aria-components';
 import { Link, useParams } from 'react-router';
+import { releaseProductionAssessment, saveProductionScore } from '../../api/production';
 import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
 import { classStudents, formatDate, fullName, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
@@ -10,8 +11,9 @@ import { NotFound } from '../NotFound';
 
 export function AssessmentPage() {
   const { classId = '', assessmentId = '' } = useParams();
-  const { state, dispatch } = useStore();
+  const { state, dispatch, productionMode, productionSession, reloadProduction } = useStore();
   const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
   const cls = getTeacherClass(state, classId);
   const assessment = state.assessments.find((a) => a.id === assessmentId && a.classId === classId);
   usePageTitle(assessment?.title ?? 'Assessment');
@@ -46,9 +48,19 @@ export function AssessmentPage() {
             {!cls.autoRelease && (
               <Button
                 className="react-aria-Button primary"
-                onPress={() => {
-                  dispatch({ type: 'release', assessmentId: assessment.id });
-                  setStatus('Released to students.');
+                onPress={async () => {
+                  setError('');
+                  try {
+                    if (productionMode && productionSession) {
+                      await releaseProductionAssessment(productionSession, assessment.id);
+                      await reloadProduction();
+                    } else {
+                      dispatch({ type: 'release', assessmentId: assessment.id });
+                    }
+                    setStatus('Released to students.');
+                  } catch (caught) {
+                    setError(errorMessage(caught));
+                  }
                 }}
               >
                 Release to students
@@ -57,6 +69,7 @@ export function AssessmentPage() {
           </>
         )}
       </div>
+      {error && <p className="error-text" role="alert">{error}</p>}
       <Status message={status} />
 
       <p className="muted small-text">Scores save when you leave a field. Comments are optional and released with the score.</p>
@@ -67,9 +80,25 @@ export function AssessmentPage() {
             assessment={assessment}
             student={s}
             score={state.scores[scoreKey(assessment.id, s.id)]}
-            onSave={(points, comment) => {
-              dispatch({ type: 'setScore', assessmentId: assessment.id, studentId: s.id, points, comment });
-              setStatus(`Saved for ${fullName(s)}.`);
+            onSave={async (points, comment) => {
+              setError('');
+              try {
+                if (productionMode && productionSession) {
+                  await saveProductionScore(productionSession, {
+                    assessmentId: assessment.id,
+                    studentUserId: s.id,
+                    points,
+                    comment,
+                    note: 'Updated during teacher pilot.',
+                  });
+                  await reloadProduction();
+                } else {
+                  dispatch({ type: 'setScore', assessmentId: assessment.id, studentId: s.id, points, comment });
+                }
+                setStatus(`Saved for ${fullName(s)}.`);
+              } catch (caught) {
+                setError(errorMessage(caught));
+              }
             }}
           />
         ))}
@@ -87,20 +116,30 @@ function ScoreRow({
   assessment: Assessment;
   student: Student;
   score: Score | undefined;
-  onSave: (points: number | null, comment: string) => void;
+  onSave: (points: number | null, comment: string) => Promise<void>;
 }) {
   const [points, setPoints] = useState(score?.points?.toString() ?? '');
   const [comment, setComment] = useState(score?.comment ?? '');
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
   const parsed = points.trim() === '' ? null : Number(points);
   const error =
     parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > assessment.maxPoints)
       ? `Enter a number from 0 to ${assessment.maxPoints}`
       : undefined;
 
-  const commit = () => {
-    if (error) return;
+  const commit = async () => {
+    if (error || saveInFlight.current) return;
     const changed = parsed !== (score?.points ?? null) || comment.trim() !== (score?.comment ?? '');
-    if (changed) onSave(parsed, comment.trim());
+    if (!changed) return;
+    saveInFlight.current = true;
+    setSaving(true);
+    try {
+      await onSave(parsed, comment.trim());
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
+    }
   };
 
   return (
@@ -121,13 +160,20 @@ function ScoreRow({
           onBlur={commit}
           inputMode="decimal"
           isInvalid={Boolean(error)}
+          isDisabled={saving}
           className="react-aria-TextField score-field"
         >
           <Label>Score (out of {assessment.maxPoints})</Label>
           <Input />
           <FieldError>{error}</FieldError>
         </TextField>
-        <TextField value={comment} onChange={setComment} onBlur={commit} className="react-aria-TextField comment-field">
+        <TextField
+          value={comment}
+          onChange={setComment}
+          onBlur={commit}
+          isDisabled={saving}
+          className="react-aria-TextField comment-field"
+        >
           <Label>Comment for student (optional)</Label>
           <TextArea rows={2} maxLength={2000} />
         </TextField>
@@ -135,3 +181,6 @@ function ScoreRow({
     </li>
   );
 }
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : 'The score could not be saved.';

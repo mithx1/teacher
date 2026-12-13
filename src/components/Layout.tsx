@@ -9,13 +9,13 @@ export function Layout() {
   const {
     state,
     dispatch,
+    productionMode,
     storageError,
     databaseStatus,
     databaseError,
     databaseWorkspaces,
     databaseWorkspaceId,
     chooseDatabaseWorkspace,
-    resolveDatabaseConflict,
   } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,20 +53,19 @@ export function Layout() {
       </a>
       <div className="demo-banner" role="note">
         <span>
-          <strong>Demo with fake data.</strong> Don't enter real student information.{' '}
-          {databaseStatus === 'off'
-            ? 'Sign in on the production connection page to save this demo to the development database.'
-            : databaseStatus === 'saved'
-              ? 'Changes are saved to the development database.'
-              : databaseStatus === 'saving'
-                ? 'Saving changes to the development database…'
-                : databaseStatus === 'loading'
-                  ? 'Loading the latest development database copy…'
-                  : databaseStatus === 'choose'
-                    ? 'Choose the development workspace that should receive these demo changes.'
-                      : databaseStatus === 'conflict'
-                        ? 'The browser and database copies are different. Choose which copy to keep before saving.'
-                        : 'Database saving is unavailable; the browser copy is still kept.'}
+          <strong>{productionMode ? 'Teacher pilot.' : 'Demo with fake data.'}</strong>{' '}
+          {productionMode
+            ? 'Use synthetic student names and addresses only during this pilot.'
+            : 'Sign in on the production connection page to use your own development workspace.'}{' '}
+          {databaseStatus === 'saved'
+            ? 'Workspace data is loaded from the database.'
+            : databaseStatus === 'loading'
+              ? 'Loading workspace data…'
+              : databaseStatus === 'choose'
+                ? 'Choose the development workspace to open.'
+                : databaseStatus === 'error'
+                  ? 'Workspace data could not be loaded.'
+                  : ''}
         </span>
         {storageError && (
           <span className="warning">
@@ -88,22 +87,14 @@ export function Layout() {
             </select>
           </label>
         )}
-        {databaseStatus === 'conflict' && (
-          <span className="button-row">
-            <Button className="react-aria-Button small" onPress={() => resolveDatabaseConflict('database')}>
-              Use database copy
-            </Button>
-            <Button className="react-aria-Button small" onPress={() => resolveDatabaseConflict('browser')}>
-              Keep browser copy
-            </Button>
-          </span>
-        )}
         <div className="demo-actions">
-          <Button className="react-aria-Button small" onPress={reset}>
-            Reset demo
-          </Button>
+          {!productionMode && (
+            <Button className="react-aria-Button small" onPress={reset}>
+              Reset demo
+            </Button>
+          )}
           <Link className="small-text" to="/production">
-            Test production database
+            {productionMode ? 'Account' : 'Sign in for teacher pilot'}
           </Link>
         </div>
       </div>
@@ -112,15 +103,17 @@ export function Layout() {
           Gradebook <span className="brand-tag">prototype</span>
         </p>
         <div className="view-controls">
-          <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
-            <Label>View as</Label>
-            <div className="segmented">
-              <Radio value="teacher">Teacher</Radio>
-              <Radio value="principal">Principal</Radio>
-              <Radio value="student">Student</Radio>
-            </div>
-          </RadioGroup>
-          {role === 'teacher' && (
+          {!productionMode && (
+            <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
+              <Label>View as</Label>
+              <div className="segmented">
+                <Radio value="teacher">Teacher</Radio>
+                <Radio value="principal">Principal</Radio>
+                <Radio value="student">Student</Radio>
+              </div>
+            </RadioGroup>
+          )}
+          {role === 'teacher' && !productionMode && (
             <label className="student-picker">
               <span>Teacher</span>
               <select
@@ -135,7 +128,7 @@ export function Layout() {
               </select>
             </label>
           )}
-          {role === 'student' && (
+          {role === 'student' && !productionMode && (
             <label className="student-picker">
               <span>Student</span>
               <select

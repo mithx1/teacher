@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Label, Text, TextArea, TextField } from 'react-aria-components';
 import { useParams } from 'react-router';
+import { addProductionStudents } from '../../api/production';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
 import { parseRoster, type RosterRow } from '../../data/rosterImport';
 import { classStudents, getTeacherClass } from '../../data/selectors';
@@ -14,10 +15,11 @@ Liza\tTorres\tliza.torres@example`;
 
 export function RosterPage() {
   const { classId = '' } = useParams();
-  const { state, dispatch } = useStore();
+  const { state, dispatch, productionMode, productionSession, reloadProduction } = useStore();
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<RosterRow[] | null>(null);
   const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
   const cls = getTeacherClass(state, classId);
   usePageTitle(cls ? `Roster · ${cls.subject} – ${cls.section}` : 'Roster');
   if (!cls) return <NotFound />;
@@ -118,21 +120,34 @@ export function RosterPage() {
             <Button
               className="react-aria-Button primary"
               isDisabled={valid.length === 0}
-              onPress={() => {
-                dispatch({
-                  type: 'addStudents',
-                  classId: cls.id,
-                  students: valid.map(({ firstName, lastName, email }) => ({ firstName, lastName, email })),
-                });
-                setStatus(`Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'}. In the real app, invite emails would be sent now.`);
-                setText('');
-                setPreview(null);
+              onPress={async () => {
+                const students = valid.map(({ firstName, lastName, email }) => ({
+                  firstName,
+                  lastName,
+                  email,
+                }));
+                setError('');
+                try {
+                  if (productionMode && productionSession) {
+                    await addProductionStudents(productionSession, cls.id, students);
+                    await reloadProduction();
+                    setStatus(`Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the database.`);
+                  } else {
+                    dispatch({ type: 'addStudents', classId: cls.id, students });
+                    setStatus(`Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the demo.`);
+                  }
+                  setText('');
+                  setPreview(null);
+                } catch (caught) {
+                  setError(caught instanceof Error ? caught.message : 'The students could not be added.');
+                }
               }}
             >
               Add {valid.length} {valid.length === 1 ? 'student' : 'students'}
             </Button>
           </div>
         )}
+        {error && <p className="error-text" role="alert">{error}</p>}
         <Status message={status} />
       </section>
     </>

@@ -1,26 +1,76 @@
 import { Link } from 'react-router';
-import { Badge, PageHeading, usePageTitle } from '../../components/common';
+import { useState } from 'react';
+import {
+  Button,
+  Dialog,
+  DialogTrigger,
+  FieldError,
+  Form,
+  Heading,
+  Input,
+  Label,
+  Modal,
+  TextField,
+} from 'react-aria-components';
+import { createProductionClass } from '../../api/production';
+import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
 import { useStore } from '../../data/store';
-import { getTemplate } from '../../grading/templates';
+import { getTemplate, TEMPLATES } from '../../grading/templates';
 
 export function TeacherHome() {
   usePageTitle('My classes');
-  const { state } = useStore();
+  const {
+    state,
+    productionMode,
+    productionSession,
+    databaseStatus,
+    databaseWorkspaceId,
+    reloadProduction,
+  } = useStore();
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
   const classes = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
   return (
     <>
-      <PageHeading sub="School year 2026–2027">My classes</PageHeading>
-      <section className="referral-shortcut" aria-labelledby="referrals-h">
-        <div>
-          <h2 id="referrals-h">Behavior and office referrals</h2>
-          <p className="muted">
-            Submit a report to the principal and follow only the cases you created.
-          </p>
-        </div>
-        <Link to="/teacher/behavior" className="react-aria-Button primary">
-          View or add referral
-        </Link>
-      </section>
+      <PageHeading sub={productionMode ? 'Your database workspace' : 'School year 2026–2027'}>
+        My classes
+      </PageHeading>
+      <div className="section-head">
+        <h2>Classes</h2>
+        {productionMode && databaseStatus === 'saved' && productionSession && databaseWorkspaceId && (
+          <AddClass
+            onAdd={async (values) => {
+              setError('');
+              try {
+                await createProductionClass(productionSession, {
+                  workspaceId: databaseWorkspaceId,
+                  ...values,
+                });
+                await reloadProduction();
+                setStatus(`Added ${values.subject} – ${values.section}.`);
+              } catch (caught) {
+                setError(errorMessage(caught));
+                throw caught;
+              }
+            }}
+          />
+        )}
+      </div>
+      <Status message={status} />
+      {error && <p className="error-text" role="alert">{error}</p>}
+      {!productionMode && (
+        <section className="referral-shortcut" aria-labelledby="referrals-h">
+          <div>
+            <h2 id="referrals-h">Behavior and office referrals</h2>
+            <p className="muted">
+              Submit a report to the principal and follow only the cases you created.
+            </p>
+          </div>
+          <Link to="/teacher/behavior" className="react-aria-Button primary">
+            View or add referral
+          </Link>
+        </section>
+      )}
       <ul className="cards">
         {classes.map((c) => {
           const drafts = state.assessments.filter((a) => a.classId === c.id && !a.releasedAt).length;
@@ -45,9 +95,11 @@ export function TeacherHome() {
                   }).join(', ')}
                 </p>
               )}
-              <Link to={`/teacher/classes/${c.id}/attendance`} className="react-aria-Button">
-                Take attendance
-              </Link>
+              {!productionMode && (
+                <Link to={`/teacher/classes/${c.id}/attendance`} className="react-aria-Button">
+                  Take attendance
+                </Link>
+              )}
               {drafts > 0 && (
                 <p>
                   <Badge tone="warn">
@@ -59,6 +111,108 @@ export function TeacherHome() {
           );
         })}
       </ul>
+      {productionMode && databaseStatus === 'saved' && databaseWorkspaceId && classes.length === 0 && (
+        <p>Create your first class to begin the test workflow.</p>
+      )}
     </>
   );
 }
+
+function AddClass({
+  onAdd,
+}: {
+  onAdd: (input: {
+    subject: string;
+    section: string;
+    schoolYear: string;
+    schemeId: string;
+    autoRelease: boolean;
+  }) => Promise<void>;
+}) {
+  const [subject, setSubject] = useState('');
+  const [section, setSection] = useState('');
+  const [schoolYear, setSchoolYear] = useState('2026–2027');
+  const [schemeId, setSchemeId] = useState(TEMPLATES[0].id);
+  const [autoRelease, setAutoRelease] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  return (
+    <DialogTrigger>
+      <Button className="react-aria-Button primary">Add class</Button>
+      <Modal isDismissable>
+        <Dialog>
+          {({ close }) => (
+            <Form
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (!subject.trim() || !section.trim() || busy) return;
+                setBusy(true);
+                setError('');
+                try {
+                  await onAdd({
+                    subject: subject.trim(),
+                    section: section.trim(),
+                    schoolYear: schoolYear.trim(),
+                    schemeId,
+                    autoRelease,
+                  });
+                  setSubject('');
+                  setSection('');
+                  close();
+                } catch (caught) {
+                  setError(errorMessage(caught));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Heading slot="title">Add class</Heading>
+              <TextField isRequired value={subject} onChange={setSubject} autoFocus>
+                <Label>Subject</Label>
+                <Input />
+                <FieldError />
+              </TextField>
+              <TextField isRequired value={section} onChange={setSection}>
+                <Label>Section</Label>
+                <Input />
+                <FieldError />
+              </TextField>
+              <TextField isRequired value={schoolYear} onChange={setSchoolYear}>
+                <Label>School year</Label>
+                <Input />
+                <FieldError />
+              </TextField>
+              <div className="field">
+                <label htmlFor="new-class-scheme">Grading scheme</label>
+                <select id="new-class-scheme" value={schemeId} onChange={(event) => setSchemeId(event.target.value)}>
+                  {TEMPLATES.map((template) => (
+                    <option key={template.id} value={template.id}>{template.name}</option>
+                  ))}
+                </select>
+              </div>
+              <label className="checkbox-field">
+                <input
+                  type="checkbox"
+                  checked={autoRelease}
+                  onChange={(event) => setAutoRelease(event.target.checked)}
+                />
+                Release scores automatically
+              </label>
+              {error && <p className="error-text" role="alert">{error}</p>}
+              <div className="dialog-actions">
+                <Button className="react-aria-Button" onPress={close}>Cancel</Button>
+                <Button className="react-aria-Button primary" type="submit" isDisabled={busy}>
+                  {busy ? 'Adding…' : 'Add class'}
+                </Button>
+              </div>
+            </Form>
+          )}
+        </Dialog>
+      </Modal>
+    </DialogTrigger>
+  );
+}
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : 'The class could not be added.';

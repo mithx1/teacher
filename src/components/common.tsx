@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import { useStore } from '../data/store';
 
 export function usePageTitle(title: string) {
   useEffect(() => {
@@ -21,14 +22,19 @@ export function Badge({ tone, children }: { tone: 'new' | 'updated' | 'draft' | 
 }
 
 export function ClassNav({ classId }: { classId: string }) {
+  const { productionMode } = useStore();
   const base = `/teacher/classes/${classId}`;
   return (
     <nav aria-label="Class sections" className="subnav">
       <NavLink to={base} end>
         Gradebook
       </NavLink>
-      <NavLink to={`${base}/attendance`}>Attendance</NavLink>
-      <NavLink to="/teacher/behavior">Behavior referrals</NavLink>
+      {!productionMode && (
+        <>
+          <NavLink to={`${base}/attendance`}>Attendance</NavLink>
+          <NavLink to="/teacher/behavior">Behavior referrals</NavLink>
+        </>
+      )}
       <NavLink to={`${base}/roster`}>Roster</NavLink>
       <NavLink to={`${base}/scheme`}>Grading scheme</NavLink>
     </nav>

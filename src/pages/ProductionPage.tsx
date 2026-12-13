@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from 'react-aria-components';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { PageHeading, Status, usePageTitle } from '../components/common';
 import {
   AUTH_SESSION_CHANGE_EVENT,
@@ -14,10 +14,8 @@ import {
 import {
   loadProductionProfile,
   loadProductionWorkspaces,
-  saveProductionScore,
   type ProductionProfile,
   type ProductionWorkspace,
-  type SavedScore,
 } from '../api/production';
 
 export function ProductionPage() {
@@ -86,8 +84,8 @@ export function ProductionPage() {
 
   return (
     <>
-      <PageHeading sub="Signed in: every demo change now autosaves to your development workspace.">
-        Production connection
+      <PageHeading sub="Signed in: open your own database-backed teacher workspace.">
+        Teacher pilot
       </PageHeading>
       <div className="production-profile card">
         <div>
@@ -117,11 +115,14 @@ export function ProductionPage() {
       ) : workspaces.length === 0 ? (
         <p className="warning">No teacher workspaces were returned for this account.</p>
       ) : (
-        <WorkspaceTester
-          session={session}
-          workspaces={workspaces}
-          onSaved={(score) => setStatus(`Saved score ${score.points ?? '—'} at ${score.updatedAt}.`)}
-        />
+        <section className="card">
+          <h2>Your teacher workspace is ready</h2>
+          <p>Create classes, add synthetic students, create assessments, and save scores.</p>
+          <p className="warning">Do not enter real student information during this pilot.</p>
+          <Link to="/teacher" className="react-aria-Button primary">
+            Open my classes
+          </Link>
+        </section>
       )}
     </>
   );
@@ -226,124 +227,6 @@ function SignInForm({
         </Button>
       </form>
     </>
-  );
-}
-
-function WorkspaceTester({
-  session,
-  workspaces,
-  onSaved,
-}: {
-  session: AuthSession;
-  workspaces: ProductionWorkspace[];
-  onSaved: (score: SavedScore) => void;
-}) {
-  const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? '');
-  const [classId, setClassId] = useState('');
-  const [assessmentId, setAssessmentId] = useState('');
-  const [studentId, setStudentId] = useState('');
-  const [points, setPoints] = useState('');
-  const [comment, setComment] = useState('');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const workspace = workspaces.find((item) => item.id === workspaceId);
-  const selectedClass = workspace?.classes.find((item) => item.id === classId);
-  const assessment = selectedClass?.assessments.find((item) => item.id === assessmentId);
-  const pointNumber = points.trim() === '' ? null : Number(points);
-  const validPoints =
-    pointNumber === null ||
-    (Number.isFinite(pointNumber) && pointNumber >= 0 && pointNumber <= (assessment?.maxPoints ?? Infinity));
-
-  useEffect(() => {
-    setClassId('');
-    setAssessmentId('');
-    setStudentId('');
-  }, [workspaceId]);
-  useEffect(() => {
-    setAssessmentId('');
-    setStudentId('');
-  }, [classId]);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!assessmentId || !studentId || !validPoints) return;
-    setBusy(true);
-    setError('');
-    try {
-      onSaved(await saveProductionScore(session, {
-        assessmentId,
-        studentUserId: studentId,
-        points: pointNumber,
-        comment: comment.trim(),
-        note: note.trim(),
-      }));
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="card production-form" onSubmit={submit}>
-      <h2>Test the relational score endpoint</h2>
-      <label className="field">
-        Workspace
-        <select value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)}>
-          {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
-      <label className="field">
-        Class
-        <select value={classId} onChange={(event) => setClassId(event.target.value)} required>
-          <option value="">Choose a class</option>
-          {workspace?.classes.map((item) => (
-            <option key={item.id} value={item.id}>{item.subject} – {item.section}</option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Assessment
-        <select value={assessmentId} onChange={(event) => setAssessmentId(event.target.value)} required>
-          <option value="">Choose an assessment</option>
-          {selectedClass?.assessments.map((item) => (
-            <option key={item.id} value={item.id}>{item.title} ({item.maxPoints})</option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Student
-        <select value={studentId} onChange={(event) => setStudentId(event.target.value)} required>
-          <option value="">Choose a student</option>
-          {selectedClass?.students.map((item) => (
-            <option key={item.id} value={item.id}>{item.displayName}</option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Points {assessment ? `(out of ${assessment.maxPoints})` : ''}
-        <input value={points} onChange={(event) => setPoints(event.target.value)} inputMode="decimal" required />
-      </label>
-      {!validPoints && <p className="error-text">Enter a number within the assessment range.</p>}
-      <label className="field">
-        Comment
-        <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} maxLength={2000} />
-      </label>
-      <label className="field">
-        Change note
-        <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />
-      </label>
-      {error && <p className="error-text" role="alert">{error}</p>}
-      <Button
-        className="react-aria-Button primary"
-        type="submit"
-        isDisabled={busy || !assessmentId || !studentId || !validPoints}
-      >
-        {busy ? 'Saving…' : 'Save score to database'}
-      </Button>
-    </form>
   );
 }
 

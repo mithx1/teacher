@@ -6,11 +6,9 @@ import {
   type AuthSession,
 } from '../api/auth';
 import {
-  loadProductionState,
   loadProductionWorkspaces,
-  saveProductionState,
-  WorkspaceStateConflictError,
-  type ProductionStateSnapshot,
+  loadTeacherWorkspace,
+  teacherWorkspaceToState,
   type ProductionWorkspace,
 } from '../api/production';
 import { createDemoState } from './demoData';
@@ -249,16 +247,35 @@ function load(): DemoState {
   return createDemoState();
 }
 
+export function createTeacherLoadingState(): DemoState {
+  return {
+    version: 3,
+    role: 'teacher',
+    activeTeacherId: 'loading-teacher',
+    viewAsStudentId: 'loading-student',
+    students: [],
+    classes: [],
+    assessments: [],
+    teachers: [{ id: 'loading-teacher', name: 'Teacher' }],
+    scores: {},
+    seen: {},
+    attendance: {},
+    behaviorReferrals: [],
+  };
+}
+
 const StoreContext = createContext<{
   state: DemoState;
   dispatch: (a: Action) => void;
+  productionMode: boolean;
+  productionSession: AuthSession | null;
+  reloadProduction: () => Promise<void>;
   storageError: boolean;
-  databaseStatus: 'off' | 'loading' | 'choose' | 'conflict' | 'saving' | 'saved' | 'error';
+  databaseStatus: 'off' | 'loading' | 'choose' | 'saved' | 'error';
   databaseError: string;
   databaseWorkspaces: ProductionWorkspace[];
   databaseWorkspaceId: string;
   chooseDatabaseWorkspace: (workspaceId: string) => void;
-  resolveDatabaseConflict: (source: 'database' | 'browser') => void;
 } | null>(null);
 
 export function persistDemoState(
@@ -280,34 +297,37 @@ export function StoreProvider({
   children: ReactNode;
   initialState?: DemoState;
 }) {
-  const [state, dispatch] = useReducer(reducer, initialState, (provided) => provided ?? load());
+  const [state, dispatch] = useReducer(
+    reducer,
+    initialState,
+    (provided) => provided ?? (loadAuthSession() ? createTeacherLoadingState() : load()),
+  );
   const [storageError, setStorageError] = useState(false);
   const [session, setSession] = useState<AuthSession | null>(loadAuthSession);
   const [workspaceId, setWorkspaceId] = useState('');
   const [workspaces, setWorkspaces] = useState<ProductionWorkspace[]>([]);
-  const [databaseReady, setDatabaseReady] = useState(false);
   const [databaseStatus, setDatabaseStatus] = useState<
-    'off' | 'loading' | 'choose' | 'conflict' | 'saving' | 'saved' | 'error'
+    'off' | 'loading' | 'choose' | 'saved' | 'error'
   >(
     session ? 'loading' : 'off',
   );
   const [databaseError, setDatabaseError] = useState('');
-  const [pendingSnapshot, setPendingSnapshot] = useState<ProductionStateSnapshot | null>(null);
-  const saveQueue = useRef(Promise.resolve());
-  const saveRevision = useRef(0);
   const connectionRevision = useRef(0);
-  const expectedUpdatedAt = useRef<string | null>(null);
-  const lastPersistedState = useRef('');
-  const savePaused = useRef(false);
-  const currentState = useRef(state);
-  currentState.current = state;
+  const usingProductionData = useRef(Boolean(session));
 
   useEffect(() => {
-    setStorageError(!persistDemoState(state));
-  }, [state]);
+    if (!session && !usingProductionData.current) setStorageError(!persistDemoState(state));
+  }, [session, state]);
 
   useEffect(() => {
-    const syncSession = () => setSession(loadAuthSession());
+    const syncSession = () => {
+      const nextSession = loadAuthSession();
+      setSession(nextSession);
+      if (nextSession) {
+        usingProductionData.current = true;
+        dispatch({ type: 'hydrate', state: createTeacherLoadingState() });
+      }
+    };
     window.addEventListener(AUTH_SESSION_CHANGE_EVENT, syncSession);
     return () => window.removeEventListener(AUTH_SESSION_CHANGE_EVENT, syncSession);
   }, []);
@@ -317,17 +337,18 @@ export function StoreProvider({
     connectionRevision.current += 1;
     setWorkspaceId('');
     setWorkspaces([]);
-    setPendingSnapshot(null);
-    setDatabaseReady(false);
-    expectedUpdatedAt.current = null;
-    lastPersistedState.current = '';
-    savePaused.current = false;
     setDatabaseError('');
     if (!session) {
       setDatabaseStatus('off');
+      if (usingProductionData.current) {
+        usingProductionData.current = false;
+        dispatch({ type: 'hydrate', state: load() });
+      }
       return;
     }
 
+    usingProductionData.current = true;
+    dispatch({ type: 'hydrate', state: createTeacherLoadingState() });
     setDatabaseStatus('loading');
     void (async () => {
       try {
@@ -349,121 +370,39 @@ export function StoreProvider({
     };
   }, [session]);
 
-  useEffect(() => {
-    if (!session || !workspaceId) return;
-    let cancelled = false;
+  const loadWorkspace = async (requestedSession: AuthSession, requestedWorkspaceId: string) => {
     connectionRevision.current += 1;
     const connection = connectionRevision.current;
-    setDatabaseReady(false);
-    setPendingSnapshot(null);
     setDatabaseError('');
-    expectedUpdatedAt.current = null;
-    lastPersistedState.current = '';
-    savePaused.current = false;
     setDatabaseStatus('loading');
-    void (async () => {
-      try {
-        const saved = await loadProductionState(session, workspaceId);
-        if (cancelled || connection !== connectionRevision.current) return;
-        if (saved && !isValidDemoState(saved.state)) {
-          throw new Error('The saved database copy is invalid and was not loaded or overwritten.');
-        }
-        expectedUpdatedAt.current = saved?.updatedAt ?? null;
-        if (saved && JSON.stringify(saved.state) !== JSON.stringify(currentState.current)) {
-          setPendingSnapshot(saved);
-          setDatabaseStatus('conflict');
-          return;
-        }
-        if (saved) lastPersistedState.current = JSON.stringify(saved.state);
-        setDatabaseReady(true);
-        setDatabaseStatus(saved ? 'saved' : 'saving');
-      } catch (caught) {
-        if (cancelled || connection !== connectionRevision.current) return;
-        setDatabaseError(errorMessage(caught));
-        setDatabaseStatus('error');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [session, workspaceId]);
+    try {
+      const nextWorkspace = await loadTeacherWorkspace(requestedSession, requestedWorkspaceId);
+      if (connection !== connectionRevision.current) return;
+      usingProductionData.current = true;
+      dispatch({ type: 'hydrate', state: teacherWorkspaceToState(nextWorkspace) });
+      setDatabaseStatus('saved');
+    } catch (caught) {
+      if (connection !== connectionRevision.current) throw caught;
+      setDatabaseError(errorMessage(caught));
+      setDatabaseStatus('error');
+      throw caught;
+    }
+  };
 
   useEffect(() => {
-    if (!databaseReady || !session || !workspaceId || savePaused.current) return;
-    const serialized = JSON.stringify(state);
-    if (serialized === lastPersistedState.current) {
-      setDatabaseStatus('saved');
-      return;
-    }
-    setDatabaseStatus('saving');
-    const revision = saveRevision.current + 1;
-    saveRevision.current = revision;
-    const connection = connectionRevision.current;
-    const timeout = window.setTimeout(() => {
-      saveQueue.current = saveQueue.current.then(async () => {
-        if (connection !== connectionRevision.current) return;
-        if (savePaused.current) return;
-        try {
-          const saved = await saveProductionState(
-            session,
-            workspaceId,
-            state,
-            expectedUpdatedAt.current,
-          );
-          expectedUpdatedAt.current = saved.updatedAt;
-          lastPersistedState.current = serialized;
-          if (
-            connection === connectionRevision.current &&
-            revision === saveRevision.current
-          ) {
-            setDatabaseError('');
-            setDatabaseStatus('saved');
-          }
-        } catch (caught) {
-          if (connection === connectionRevision.current) {
-            if (caught instanceof WorkspaceStateConflictError) {
-              savePaused.current = true;
-              setDatabaseReady(false);
-              try {
-                const latest = await loadProductionState(session, workspaceId);
-                if (latest && !isValidDemoState(latest.state)) {
-                  throw new Error('The newer database copy is invalid and was not loaded or overwritten.');
-                }
-                setPendingSnapshot(latest);
-                setDatabaseStatus(latest ? 'conflict' : 'error');
-              } catch (loadError) {
-                setDatabaseError(errorMessage(loadError));
-                setDatabaseStatus('error');
-              }
-            }
-            setDatabaseError(errorMessage(caught));
-            if (!(caught instanceof WorkspaceStateConflictError)) setDatabaseStatus('error');
-          }
-        }
-      });
-    }, 300);
-    return () => window.clearTimeout(timeout);
-  }, [databaseReady, session, state, workspaceId]);
+    if (session && workspaceId) void loadWorkspace(session, workspaceId).catch(() => undefined);
+  }, [session, workspaceId]);
 
   const chooseDatabaseWorkspace = (nextWorkspaceId: string) => {
     if (!workspaces.some((workspace) => workspace.id === nextWorkspaceId)) return;
     setWorkspaceId(nextWorkspaceId);
   };
 
-  const resolveDatabaseConflict = (source: 'database' | 'browser') => {
-    if (!pendingSnapshot) return;
-    if (source === 'database') {
-      dispatch({ type: 'hydrate', state: pendingSnapshot.state });
-      lastPersistedState.current = JSON.stringify(pendingSnapshot.state);
-    } else {
-      lastPersistedState.current = '';
+  const reloadProduction = async () => {
+    if (!session || !workspaceId) {
+      throw new Error('The production workspace is not ready yet.');
     }
-    expectedUpdatedAt.current = pendingSnapshot.updatedAt;
-    setPendingSnapshot(null);
-    savePaused.current = false;
-    setDatabaseError('');
-    setDatabaseReady(true);
-    setDatabaseStatus(source === 'database' ? 'saved' : 'saving');
+    await loadWorkspace(session, workspaceId);
   };
 
   return (
@@ -471,13 +410,15 @@ export function StoreProvider({
       value={{
         state,
         dispatch,
+        productionMode: Boolean(session),
+        productionSession: session,
+        reloadProduction,
         storageError,
         databaseStatus,
         databaseError,
         databaseWorkspaces: workspaces,
         databaseWorkspaceId: workspaceId,
         chooseDatabaseWorkspace,
-        resolveDatabaseConflict,
       }}
     >
       {children}

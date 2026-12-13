@@ -13,6 +13,11 @@ import {
   TextField,
 } from 'react-aria-components';
 import { Link, useParams } from 'react-router';
+import {
+  createProductionAssessment,
+  releaseProductionAssessment,
+  setProductionAutoRelease,
+} from '../../api/production';
 import { Badge, ClassNav, PageHeading, PeriodSelect, Status, usePageTitle } from '../../components/common';
 import { classStudents, currentPeriodId, formatDate, getTeacherClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
 import { useStore } from '../../data/store';
@@ -22,10 +27,11 @@ import { NotFound } from '../NotFound';
 
 export function ClassPage() {
   const { classId = '' } = useParams();
-  const { state, dispatch } = useStore();
+  const { state, dispatch, productionMode, productionSession, reloadProduction } = useStore();
   const cls = getTeacherClass(state, classId);
   const [periodId, setPeriodId] = useState(() => (cls ? currentPeriodId(state, cls) : 'q1'));
   const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
   usePageTitle(cls ? `${cls.subject} – ${cls.section}` : 'Class');
   if (!cls) return <NotFound />;
 
@@ -45,9 +51,19 @@ export function ClassPage() {
         <PeriodSelect id="period" periods={cls.periods} value={periodId} onChange={setPeriodId} />
         <Switch
           isSelected={cls.autoRelease}
-          onChange={(value) => {
-            dispatch({ type: 'setAutoRelease', classId: cls.id, value });
-            setStatus(value ? 'Automatic release is on.' : 'Automatic release is off.');
+          onChange={async (value) => {
+            setError('');
+            try {
+              if (productionMode && productionSession) {
+                await setProductionAutoRelease(productionSession, cls.id, value);
+                await reloadProduction();
+              } else {
+                dispatch({ type: 'setAutoRelease', classId: cls.id, value });
+              }
+              setStatus(value ? 'Automatic release is on.' : 'Automatic release is off.');
+            } catch (caught) {
+              setError(errorMessage(caught));
+            }
           }}
         >
           <div className="indicator" aria-hidden="true" />
@@ -59,6 +75,7 @@ export function ClassPage() {
           ? 'Scores become visible to students as soon as you save them.'
           : 'Scores stay as drafts until you release each assessment.'}
       </p>
+      {error && <p className="error-text" role="alert">{error}</p>}
       <Status message={status} />
 
       <section aria-labelledby="assessments-h">
@@ -66,8 +83,19 @@ export function ClassPage() {
           <h2 id="assessments-h">Assessments · {periodName}</h2>
           <AddAssessment
             categories={scheme.categories}
-            onAdd={(title, categoryId, maxPoints) => {
-              dispatch({ type: 'addAssessment', assessment: { classId: cls.id, periodId, title, categoryId, maxPoints } });
+            onAdd={async (title, categoryId, maxPoints) => {
+              if (productionMode && productionSession) {
+                await createProductionAssessment(productionSession, {
+                  classId: cls.id,
+                  periodId,
+                  title,
+                  categoryId,
+                  maxPoints,
+                });
+                await reloadProduction();
+              } else {
+                dispatch({ type: 'addAssessment', assessment: { classId: cls.id, periodId, title, categoryId, maxPoints } });
+              }
               setStatus(`Added "${title}" as a draft.`);
             }}
           />
@@ -103,9 +131,19 @@ export function ClassPage() {
                               <Badge tone="draft">Draft</Badge>
                               <Button
                                 className="react-aria-Button small"
-                                onPress={() => {
-                                  dispatch({ type: 'release', assessmentId: a.id });
-                                  setStatus(`Released "${a.title}" to students.`);
+                                onPress={async () => {
+                                  setError('');
+                                  try {
+                                    if (productionMode && productionSession) {
+                                      await releaseProductionAssessment(productionSession, a.id);
+                                      await reloadProduction();
+                                    } else {
+                                      dispatch({ type: 'release', assessmentId: a.id });
+                                    }
+                                    setStatus(`Released "${a.title}" to students.`);
+                                  } catch (caught) {
+                                    setError(errorMessage(caught));
+                                  }
                                 }}
                               >
                                 Release<span className="sr-only"> {a.title}</span>
@@ -174,13 +212,15 @@ function AddAssessment({
   onAdd,
 }: {
   categories: { id: string; name: string }[];
-  onAdd: (title: string, categoryId: string, maxPoints: number) => void;
+  onAdd: (title: string, categoryId: string, maxPoints: number) => Promise<void>;
 }) {
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [max, setMax] = useState('');
   const maxNumber = Number(max);
   const maxError = max !== '' && (!Number.isFinite(maxNumber) || maxNumber <= 0) ? 'Enter a number above 0' : undefined;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   return (
     <DialogTrigger>
@@ -189,13 +229,21 @@ function AddAssessment({
         <Dialog>
           {({ close }) => (
             <Form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (!title.trim() || maxError || max === '') return;
-                onAdd(title.trim(), categoryId, maxNumber);
-                setTitle('');
-                setMax('');
-                close();
+                if (!title.trim() || maxError || max === '' || busy) return;
+                setBusy(true);
+                setError('');
+                try {
+                  await onAdd(title.trim(), categoryId, maxNumber);
+                  setTitle('');
+                  setMax('');
+                  close();
+                } catch (caught) {
+                  setError(errorMessage(caught));
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
               <Heading slot="title">Add assessment</Heading>
@@ -219,12 +267,13 @@ function AddAssessment({
                 <Input />
                 <FieldError>{maxError}</FieldError>
               </TextField>
+              {error && <p className="error-text" role="alert">{error}</p>}
               <div className="dialog-actions">
                 <Button className="react-aria-Button" onPress={close}>
                   Cancel
                 </Button>
-                <Button className="react-aria-Button primary" type="submit">
-                  Add as draft
+                <Button className="react-aria-Button primary" type="submit" isDisabled={busy}>
+                  {busy ? 'Adding…' : 'Add as draft'}
                 </Button>
               </div>
             </Form>
@@ -234,3 +283,6 @@ function AddAssessment({
     </DialogTrigger>
   );
 }
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : 'The change could not be saved.';
