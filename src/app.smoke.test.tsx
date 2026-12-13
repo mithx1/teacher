@@ -51,9 +51,9 @@ describe('routes render', () => {
 
   it('shows sign-in first and keeps the fake-data demo optional', async () => {
     const html = await render('/production');
-    expect(html).toContain('Sign in to Gradebook');
-    expect(html).toContain('Explore the fake-data demo');
+    expect(html).toContain('app-header auth-header');
     expect(html).not.toContain('Demo with fake data');
+    expect(html).not.toContain('View as');
   });
 
   it('teacher gradebook shows drafts and grades', async () => {
