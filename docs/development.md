@@ -32,7 +32,7 @@ Backend checks used by CI:
 
 ```sh
 deno test supabase/functions/_shared/*_test.ts
-deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/workspace-state/index.ts supabase/functions/teacher-operations/index.ts
+deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts
 npm exec supabase -- start
 npm exec supabase -- test db
 ```
@@ -139,7 +139,7 @@ remain required.
 
 ### Deploy the teacher pilot to the linked hosted project
 
-The repository is already linked to project ref `ofdrevkaeknecspfhhka`. Run
+The repository is already linked to the hosted pilot project. Run
 from the repository root:
 
 ```sh
@@ -153,8 +153,7 @@ npm exec supabase -- functions deploy teacher-operations --project-ref ofdrevkae
 ```
 
 Apply the migrations before deploying the Edge Functions. The functions cannot
-succeed until their SQL functions and tables exist. `workspace-state` is not
-needed by the teacher pilot. After deployment:
+succeed until their SQL functions and tables exist. After deployment:
 
 ```sh
 npm exec supabase -- db diff --remote
@@ -192,9 +191,8 @@ Open `/#/production`.
 
 - `localStorage` key: `gradebook-demo-v3`
 - Auth session: `sessionStorage` key `gradebook-production-auth`
-- Signed-in teacher writes: one focused Edge Function operation, then a reload
-- Snapshot writes: legacy development-only endpoint, not used by signed-in
-  teacher screens
+- Signed-in teacher writes: one focused Edge Function operation, then a local
+  update or a normalized workspace reload for structural changes
 - Reset demo: replaces only unsigned browser demo state
 - Sign-out: restores the unsigned browser demo instead of copying production
   records into `localStorage`

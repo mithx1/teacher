@@ -33,22 +33,6 @@ export function classStudents(state: DemoState, cls: ClassRoom): Student[] {
     .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
 }
 
-export const dateKey = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-export function scheduledClasses(state: DemoState, date: string): ClassRoom[] {
-  const weekday = new Date(`${date}T12:00:00`).getDay();
-  const startTime = (cls: ClassRoom) =>
-    cls.schedules.find((schedule) => schedule.weekday === weekday)?.startTime ?? '';
-  return state.classes
-    .filter((cls) => cls.schedules.some((schedule) => schedule.weekday === weekday))
-    .sort((a, b) => startTime(a).localeCompare(startTime(b)));
-}
-
 export interface ScheduledOccurrence {
   cls: ClassRoom;
   schedule: ClassSchedule;

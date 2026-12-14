@@ -94,7 +94,8 @@ The current flow is:
 3. The backend provisions an application profile and a development workspace.
 4. She selects **Open my classes** and sees only her authorized workspace.
 5. She creates a class, adds synthetic students, creates an assessment, and
-   enters scores. Successful writes are reloaded from the normalized database.
+   enters scores. Score and release changes update locally after the server
+   confirms them; structural changes reload the normalized workspace.
 
 Important limits:
 
@@ -201,9 +202,6 @@ Not yet connected to persistence:
 - saving attendance or behavior referrals in normalized production tables
 - production grade-release, quarter-lock, export, account-recovery, and
   notification workflows
-
-The legacy workspace-snapshot endpoint remains in the repository for development
-history, but the signed-in teacher screens no longer use it.
 
 ## Production connection
 

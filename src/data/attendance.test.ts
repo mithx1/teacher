@@ -3,7 +3,7 @@ import { createDemoState } from './demoData';
 import {
   attendanceRecord,
   earlierAttendanceAlerts,
-  scheduledClasses,
+  scheduledOccurrences,
   studentAttendanceView,
 } from './selectors';
 import { reducer } from './store';
@@ -11,13 +11,13 @@ import { reducer } from './store';
 describe('scheduled attendance', () => {
   const date = '2026-11-30';
 
-  it('finds classes in schedule order for the selected date', () => {
+  it('finds occurrences in schedule order for the selected date', () => {
     const state = createDemoState();
-    expect(scheduledClasses(state, date).map((cls) => cls.id)).toEqual([
+    expect(scheduledOccurrences(state, date).map(({ cls }) => cls.id)).toEqual([
       'math9-rizal',
       'eng9-rizal',
     ]);
-    expect(scheduledClasses(state, '2026-12-01')).toEqual([]);
+    expect(scheduledOccurrences(state, '2026-12-01')).toEqual([]);
   });
 
   it('orders classes by their schedule entry for that weekday', () => {
@@ -27,7 +27,7 @@ describe('scheduled attendance', () => {
       { weekday: 1, startTime: '10:00', endTime: '10:50' },
     ];
 
-    expect(scheduledClasses(state, date).map((cls) => cls.id)).toEqual([
+    expect(scheduledOccurrences(state, date).map(({ cls }) => cls.id)).toEqual([
       'eng9-rizal',
       'math9-rizal',
     ]);

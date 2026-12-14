@@ -152,9 +152,10 @@ sequenceDiagram
 ```
 
 Teacher screens call focused operations for class, roster, assessment, release,
-auto-release and score changes. After a successful operation, the store reloads
-the authorized workspace. Synthetic roster entries do not receive invitations or
-authenticate as students in this pilot.
+auto-release and score changes. Score, release, and auto-release responses update
+the current state directly. Structural changes reload the authorized workspace;
+a reload failure is reported separately from a successful write. Synthetic roster
+entries do not receive invitations or authenticate as students in this pilot.
 
 ## Backend boundary
 
@@ -189,7 +190,6 @@ limited to the server role.
 |---|---|
 | `me` | Return the authenticated application profile and provision the first confirmed user/workspace when needed |
 | `workspaces` | Return workspaces/classes/assessments the teacher may test |
-| `workspace-state` | Load or save the version-3 demo JSON snapshot with conflict detection |
 | `save-score` | Validate and transactionally save a normalized score plus audit event |
 | `teacher-operations` | Load a normalized teacher workspace and perform class, roster and assessment operations |
 
@@ -217,7 +217,8 @@ erDiagram
     APP_USERS ||--o{ SCORES : receives
     ASSESSMENTS ||--o{ SCORE_AUDIT_EVENTS : records
     APP_USERS ||--o{ SCORE_AUDIT_EVENTS : acts_on
-    WORKSPACES ||--o| WORKSPACE_STATE_SNAPSHOTS : stores_demo_copy
+    WORKSPACES ||--o{ GRADE_AUDIT_EVENTS : records
+    APP_USERS ||--o{ GRADE_AUDIT_EVENTS : acts_on
 ```
 
 Key safeguards in SQL:
@@ -227,6 +228,7 @@ Key safeguards in SQL:
 - a scored student must be actively enrolled in the class
 - score points cannot exceed the assessment maximum
 - score audit events are append-only
+- assessment creation, release, and auto-release changes are append-only
 - a score and audit event commit in the same transaction
 - all application tables have row-level security enabled
 - business RPC functions are executable by the service role, not by public roles
@@ -251,6 +253,7 @@ sequenceDiagram
     DB->>DB: insert audit event
     DB-->>Edge: saved score
     Edge-->>Page: success response
+    Page->>Page: update the current score locally
 ```
 
 ## CI and deployment
@@ -271,8 +274,6 @@ flowchart LR
 
 The following are deliberate limitations:
 
-- the complete snapshot endpoint is retained for development history but is not
-  used by the signed-in teacher screens
 - role switching is not a security control
 - attendance and principal/behavior permissions are not production-approved
 - DepEd-style grading values are placeholders
