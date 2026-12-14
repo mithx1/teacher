@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Label, Text, TextArea, TextField } from 'react-aria-components';
+import { Button, Input, Label, Text, TextArea, TextField } from 'react-aria-components';
 import { useParams } from 'react-router';
 import { addProductionStudents } from '../../api/production';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
@@ -17,6 +17,9 @@ export function RosterPage() {
   const { classId = '' } = useParams();
   const { state, dispatch, productionMode, productionSession, reloadProduction } = useStore();
   const [text, setText] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
   const [preview, setPreview] = useState<RosterRow[] | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -62,7 +65,55 @@ export function RosterPage() {
       </section>
 
       <section aria-labelledby="import-h">
-        <h2 id="import-h">Add students from a spreadsheet</h2>
+        <h2 id="import-h">Add students</h2>
+        <h3>Add one student</h3>
+        <form
+          className="manual-roster-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setPreview(parseRoster(
+              `${firstName.trim()}\t${lastName.trim()}\t${email.trim()}`,
+              students.map((s) => s.email),
+            ));
+          }}
+        >
+          <TextField
+            isRequired
+            maxLength={80}
+            value={firstName}
+            onChange={(value) => { setFirstName(value); setPreview(null); }}
+            autoComplete="given-name"
+          >
+            <Label>First name</Label>
+            <Input />
+          </TextField>
+          <TextField
+            isRequired
+            maxLength={80}
+            value={lastName}
+            onChange={(value) => { setLastName(value); setPreview(null); }}
+            autoComplete="family-name"
+          >
+            <Label>Last name</Label>
+            <Input />
+          </TextField>
+          <TextField
+            isRequired
+            type="email"
+            maxLength={254}
+            value={email}
+            onChange={(value) => { setEmail(value); setPreview(null); }}
+            autoComplete="email"
+          >
+            <Label>Email</Label>
+            <Input />
+          </TextField>
+          <Button className="react-aria-Button primary" type="submit">
+            Preview student
+          </Button>
+        </form>
+
+        <h3>Paste many students</h3>
         <TextField value={text} onChange={(v) => { setText(v); setPreview(null); }} className="react-aria-TextField">
           <Label>Paste rows here</Label>
           <Text slot="description">
@@ -136,6 +187,9 @@ export function RosterPage() {
                     dispatch({ type: 'addStudents', classId: cls.id, students });
                     setStatus(`Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the demo.`);
                   }
+                  setFirstName('');
+                  setLastName('');
+                  setEmail('');
                   setText('');
                   setPreview(null);
                 } catch (caught) {

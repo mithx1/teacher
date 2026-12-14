@@ -62,6 +62,13 @@ describe('routes render', () => {
     expect(html).toContain('Draft');
   });
 
+  it('roster page offers manual and bulk entry', async () => {
+    const html = await render('/teacher/classes/math9-rizal/roster');
+    expect(html).toContain('Add one student');
+    expect(html).toContain('Preview student');
+    expect(html).toContain('Paste many students');
+  });
+
   it('does not show one teacher another teacher’s class route', async () => {
     expect(await render('/teacher/classes/eng9-rizal', 't1')).toContain('Page not found');
     expect(await render('/teacher/classes/math9-rizal', 't2')).toContain('Page not found');
