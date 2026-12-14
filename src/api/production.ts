@@ -77,18 +77,6 @@ export interface SavedScore {
   updatedAt: string;
 }
 
-export interface ProductionStateSnapshot {
-  state: DemoState;
-  updatedAt: string;
-}
-
-export class WorkspaceStateConflictError extends Error {
-  constructor() {
-    super('The database copy changed in another tab. Reload one copy before saving again.');
-    this.name = 'WorkspaceStateConflictError';
-  }
-}
-
 const endpoint = (name: string) => {
   const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '');
   if (!url) throw new Error('Production connection is not configured.');
@@ -110,6 +98,9 @@ async function request<T>(
   });
   if (!response.ok) {
     const error = await response.json().catch(() => null) as { error?: string } | null;
+    if (error?.error === 'account_invite_required') {
+      throw new Error('This email already belongs to a roster entry. Student account linking is not enabled in the teacher pilot.');
+    }
     throw new Error(error?.error ?? `Request failed with status ${response.status}.`);
   }
   return response.json() as Promise<T>;
@@ -277,26 +268,3 @@ export function teacherWorkspaceToState(workspace: TeacherWorkspace): DemoState 
     behaviorReferrals: [],
   };
 }
-
-export const loadProductionState = (session: AuthSession, workspaceId: string) =>
-  request<ProductionStateSnapshot | null>(
-    session,
-    `workspace-state?workspaceId=${encodeURIComponent(workspaceId)}`,
-  );
-
-export const saveProductionState = (
-  session: AuthSession,
-  workspaceId: string,
-  state: DemoState,
-  expectedUpdatedAt: string | null,
-) =>
-  request<ProductionStateSnapshot>(session, 'workspace-state', {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ workspaceId, state, expectedUpdatedAt }),
-  }).catch((error: unknown) => {
-    if (error instanceof Error && error.message === 'workspace_state_conflict') {
-      throw new WorkspaceStateConflictError();
-    }
-    throw error;
-  });
