@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(22);
 
 insert into app_users (id, email, display_name)
 values
@@ -180,6 +180,53 @@ select ok(
 
 select lives_ok(
   $$
+    select save_score(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'id')::uuid from operation_results where name = 'assessment'),
+      (select id from app_users where email = 'ana@example.invalid'),
+      18,
+      'Good work',
+      'Repeated browser request'
+    )
+  $$,
+  'an identical score save is accepted'
+);
+
+select is(
+  (
+    select count(*)::int
+    from score_audit_events
+    where assessment_id = (select (result ->> 'id')::uuid from operation_results where name = 'assessment')
+      and student_user_id = (select id from app_users where email = 'ana@example.invalid')
+  ),
+  1,
+  'an identical score save does not duplicate audit history'
+);
+
+select is(
+  (
+    select count(*)::int
+    from grade_audit_events
+    where event_type = 'assessment_created'
+      and entity_id = (select (result ->> 'id')::uuid from operation_results where name = 'assessment')
+  ),
+  1,
+  'assessment creation is audited'
+);
+
+select is(
+  (
+    select count(*)::int
+    from grade_audit_events
+    where event_type = 'assessment_released'
+      and entity_id = (select (result ->> 'id')::uuid from operation_results where name = 'assessment')
+  ),
+  1,
+  'automatic release is audited'
+);
+
+select lives_ok(
+  $$
     select set_teacher_class_auto_release(
       '10000000-0000-4000-8000-000000000101',
       (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
@@ -187,6 +234,28 @@ select lives_ok(
     )
   $$,
   'class teacher can disable auto release'
+);
+
+select is(
+  (
+    select count(*)::int
+    from grade_audit_events
+    where event_type = 'auto_release_changed'
+      and entity_id = (select (result ->> 'classId')::uuid from operation_results where name = 'class')
+  ),
+  1,
+  'the auto-release setting change is audited'
+);
+
+select throws_ok(
+  $$
+    update grade_audit_events
+    set new_value = '{"autoRelease":false}'::jsonb
+    where event_type = 'auto_release_changed'
+  $$,
+  'P0001',
+  'grade audit events are append-only',
+  'grade operation audit events cannot be changed'
 );
 
 select lives_ok(

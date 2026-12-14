@@ -75,7 +75,11 @@ export async function resolveAppUser(
       },
     );
     if (!provisionResponse.ok) {
-      console.error('Failed to provision application user', provisionResponse.status);
+      const detail = await provisionResponse.text();
+      if (detail.includes('account_invite_required')) {
+        return json({ error: 'account_invite_required' }, { status: 403, headers });
+      }
+      console.error('Failed to provision application user', provisionResponse.status, detail);
       return json({ error: 'profile_provisioning_failed' }, { status: 502, headers });
     }
     const provisioned = await provisionResponse.json() as {
