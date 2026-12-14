@@ -46,7 +46,10 @@ export function TeacherHome() {
                   workspaceId: databaseWorkspaceId,
                   ...values,
                 });
-                await reloadProduction();
+                if (!await reloadProduction()) {
+                  setStatus(`Added ${values.subject} – ${values.section} in the database. Refresh the page before adding another class.`);
+                  return;
+                }
                 setStatus(`Added ${values.subject} – ${values.section}.`);
               } catch (caught) {
                 setError(errorMessage(caught));

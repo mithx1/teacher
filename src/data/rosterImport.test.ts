@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoster } from './rosterImport';
+import { MAX_ROSTER_ROWS, parseRoster } from './rosterImport';
 import { createDemoState } from './demoData';
 import { reducer } from './store';
 
@@ -36,6 +36,17 @@ describe('parseRoster', () => {
 
   it('ignores blank lines', () => {
     expect(parseRoster('\n\nJuan\tDela Cruz\tjuan@example.com\n\n', [])).toHaveLength(1);
+  });
+
+  it('marks rows beyond the supported batch size as invalid', () => {
+    const rows = Array.from(
+      { length: MAX_ROSTER_ROWS + 1 },
+      (_, index) => `Student\t${index}\tstudent${index}@example.com`,
+    );
+    const parsed = parseRoster(rows.join('\n'), []);
+
+    expect(parsed.slice(0, MAX_ROSTER_ROWS).every((row) => row.errors.length === 0)).toBe(true);
+    expect(parsed[MAX_ROSTER_ROWS].errors).toContain(`Only ${MAX_ROSTER_ROWS} rows can be added at once`);
   });
 
   it('links an existing student by email when adding them to another class', () => {

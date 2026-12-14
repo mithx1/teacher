@@ -56,10 +56,8 @@ export function ClassPage() {
             try {
               if (productionMode && productionSession) {
                 await setProductionAutoRelease(productionSession, cls.id, value);
-                await reloadProduction();
-              } else {
-                dispatch({ type: 'setAutoRelease', classId: cls.id, value });
               }
+              dispatch({ type: 'setAutoRelease', classId: cls.id, value });
               setStatus(value ? 'Automatic release is on.' : 'Automatic release is off.');
             } catch (caught) {
               setError(errorMessage(caught));
@@ -92,7 +90,10 @@ export function ClassPage() {
                   categoryId,
                   maxPoints,
                 });
-                await reloadProduction();
+                if (!await reloadProduction()) {
+                  setStatus(`Added "${title}" in the database. Refresh the page before making another change.`);
+                  return;
+                }
               } else {
                 dispatch({ type: 'addAssessment', assessment: { classId: cls.id, periodId, title, categoryId, maxPoints } });
               }
@@ -136,10 +137,8 @@ export function ClassPage() {
                                   try {
                                     if (productionMode && productionSession) {
                                       await releaseProductionAssessment(productionSession, a.id);
-                                      await reloadProduction();
-                                    } else {
-                                      dispatch({ type: 'release', assessmentId: a.id });
                                     }
+                                    dispatch({ type: 'release', assessmentId: a.id });
                                     setStatus(`Released "${a.title}" to students.`);
                                   } catch (caught) {
                                     setError(errorMessage(caught));

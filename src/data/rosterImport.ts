@@ -12,6 +12,7 @@ export interface RosterRow {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_ROSTER_ROWS = 100;
 
 function splitLine(line: string): string[] {
   if (line.includes('\t')) return line.split('\t').map((c) => c.trim());
@@ -73,6 +74,9 @@ export function parseRoster(text: string, existingEmails: string[]): RosterRow[]
     if (email && existing.has(lower)) errors.push('Already on this roster');
     if (email && seen.has(lower)) errors.push(`Duplicate of row ${seen.get(lower)}`);
     if (email && !seen.has(lower)) seen.set(lower, i + 1);
+    if (rows.length >= MAX_ROSTER_ROWS) {
+      errors.push(`Only ${MAX_ROSTER_ROWS} rows can be added at once`);
+    }
 
     rows.push({ line: i + 1, firstName, lastName, email, errors });
   });

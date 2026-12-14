@@ -1,4 +1,4 @@
-// Prototype state uses localStorage by default and autosaves a workspace snapshot after sign-in.
+// Prototype state uses localStorage; signed-in teachers load normalized workspace data.
 import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import {
   AUTH_SESSION_CHANGE_EVENT,
@@ -269,7 +269,7 @@ const StoreContext = createContext<{
   dispatch: (a: Action) => void;
   productionMode: boolean;
   productionSession: AuthSession | null;
-  reloadProduction: () => Promise<void>;
+  reloadProduction: () => Promise<boolean>;
   storageError: boolean;
   databaseStatus: 'off' | 'loading' | 'choose' | 'saved' | 'error';
   databaseError: string;
@@ -402,7 +402,12 @@ export function StoreProvider({
     if (!session || !workspaceId) {
       throw new Error('The production workspace is not ready yet.');
     }
-    await loadWorkspace(session, workspaceId);
+    try {
+      await loadWorkspace(session, workspaceId);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   return (

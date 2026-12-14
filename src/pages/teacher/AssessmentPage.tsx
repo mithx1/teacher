@@ -11,7 +11,7 @@ import { NotFound } from '../NotFound';
 
 export function AssessmentPage() {
   const { classId = '', assessmentId = '' } = useParams();
-  const { state, dispatch, productionMode, productionSession, reloadProduction } = useStore();
+  const { state, dispatch, productionMode, productionSession } = useStore();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const cls = getTeacherClass(state, classId);
@@ -53,10 +53,8 @@ export function AssessmentPage() {
                   try {
                     if (productionMode && productionSession) {
                       await releaseProductionAssessment(productionSession, assessment.id);
-                      await reloadProduction();
-                    } else {
-                      dispatch({ type: 'release', assessmentId: assessment.id });
                     }
+                    dispatch({ type: 'release', assessmentId: assessment.id });
                     setStatus('Released to students.');
                   } catch (caught) {
                     setError(errorMessage(caught));
@@ -91,10 +89,8 @@ export function AssessmentPage() {
                     comment,
                     note: 'Updated during teacher pilot.',
                   });
-                  await reloadProduction();
-                } else {
-                  dispatch({ type: 'setScore', assessmentId: assessment.id, studentId: s.id, points, comment });
                 }
+                dispatch({ type: 'setScore', assessmentId: assessment.id, studentId: s.id, points, comment });
                 setStatus(`Saved for ${fullName(s)}.`);
               } catch (caught) {
                 setError(errorMessage(caught));

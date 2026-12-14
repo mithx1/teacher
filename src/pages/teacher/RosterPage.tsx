@@ -3,7 +3,7 @@ import { Button, Input, Label, Text, TextArea, TextField } from 'react-aria-comp
 import { useParams } from 'react-router';
 import { addProductionStudents } from '../../api/production';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
-import { parseRoster, type RosterRow } from '../../data/rosterImport';
+import { MAX_ROSTER_ROWS, parseRoster, type RosterRow } from '../../data/rosterImport';
 import { classStudents, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { NotFound } from '../NotFound';
@@ -118,7 +118,7 @@ export function RosterPage() {
           <Label>Paste rows here</Label>
           <Text slot="description">
             Copy columns from Excel or Google Sheets: First name, Last name, Email (or Full name, Email). A header row is
-            fine.
+            fine. Add at most {MAX_ROSTER_ROWS} students at once.
           </Text>
           <TextArea rows={6} spellCheck={false} />
         </TextField>
@@ -181,8 +181,10 @@ export function RosterPage() {
                 try {
                   if (productionMode && productionSession) {
                     await addProductionStudents(productionSession, cls.id, students);
-                    await reloadProduction();
-                    setStatus(`Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the database.`);
+                    const refreshed = await reloadProduction();
+                    setStatus(refreshed
+                      ? `Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the database.`
+                      : `Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the database. Refresh the page before adding more.`);
                   } else {
                     dispatch({ type: 'addStudents', classId: cls.id, students });
                     setStatus(`Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the demo.`);
