@@ -73,6 +73,75 @@ describe('production auth', () => {
     );
   });
 
+  it('sends password recovery to the app base URL', async () => {
+    vi.stubEnv('BASE_URL', './');
+    vi.stubGlobal('window', { location: new URL('https://mithx1.github.io/teacher/#/production') });
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { requestPasswordRecovery } = await import('./auth');
+
+    await requestPasswordRecovery('test@example.com');
+
+    const requestUrl = new URL(fetchMock.mock.calls[0][0]);
+    expect(requestUrl.pathname).toBe('/auth/v1/recover');
+    expect(requestUrl.searchParams.get('redirect_to')).toBe('https://mithx1.github.io/teacher/');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: 'test@example.com' });
+  });
+
+  it('stores recovery tokens in session storage and removes them from the URL', async () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      location: new URL('https://mithx1.github.io/teacher/#access_token=recovery-token&expires_in=3600&type=recovery'),
+      history: { replaceState },
+    });
+    const { handleConfirmationRedirect, hasPasswordRecoverySession } = await import('./auth');
+
+    handleConfirmationRedirect();
+
+    expect(hasPasswordRecoverySession()).toBe(true);
+    expect(replaceState).toHaveBeenCalledWith(
+      null, '', '/teacher/#/reset-password',
+    );
+    expect(sessionStorage.getItem('gradebook-password-recovery')).not.toContain('refresh_token');
+  });
+
+  it('updates the password using the recovery token, then clears it', async () => {
+    sessionStorage.setItem('gradebook-password-recovery', JSON.stringify({
+      accessToken: 'recovery-token',
+      expiresAt: Date.now() + 60_000,
+    }));
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updatePassword, hasPasswordRecoverySession } = await import('./auth');
+
+    await updatePassword('new-password');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://example.supabase.co/auth/v1/user',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: expect.objectContaining({ authorization: 'Bearer recovery-token' }),
+        body: JSON.stringify({ password: 'new-password' }),
+      }),
+    );
+    expect(hasPasswordRecoverySession()).toBe(false);
+  });
+
+  it('rejects an expired recovery token', async () => {
+    sessionStorage.setItem('gradebook-password-recovery', JSON.stringify({
+      accessToken: 'expired-token',
+      expiresAt: Date.now() - 1,
+    }));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { updatePassword, hasPasswordRecoverySession } = await import('./auth');
+
+    await expect(updatePassword('new-password')).rejects.toThrow('Reset link is invalid or expired');
+
+    expect(hasPasswordRecoverySession()).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['#access_token=secret&refresh_token=secret&type=signup', 'success'],
     ['#error=access_denied&error_code=otp_expired', 'error'],

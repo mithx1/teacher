@@ -17,6 +17,7 @@ const StudentAttendancePage = lazy(() => import('./pages/student/StudentAttendan
 const StudentHome = lazy(() => import('./pages/student/StudentHome').then((module) => ({ default: module.StudentHome })));
 const NotFound = lazy(() => import('./pages/NotFound').then((module) => ({ default: module.NotFound })));
 const ProductionPage = lazy(() => import('./pages/ProductionPage').then((module) => ({ default: module.ProductionPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((module) => ({ default: module.ResetPasswordPage })));
 
 function Home() {
   const { productionSession } = useStore();
@@ -42,6 +43,7 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="production" element={<ProductionPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="teacher" element={<TeacherHome />} />
         <Route
           path="teacher/behavior"

@@ -282,11 +282,11 @@ The following are deliberate limitations:
 - DepEd-style grading values are placeholders
 - backups, deletion, retention, regional residency, and incident response need
   deployment-specific decisions
-- production email confirmation, account recovery, password policy, and MFA
+- production email confirmation, password policy, and MFA
   need to be completed and verified
 - real student data requires qualified privacy review and security testing
 
-These constraints are documented in the MVP scope and ADRs 013-017. Prefer
+These constraints are documented in the MVP scope and ADRs 013-018. Prefer
 extending the normalized API one workflow at a time; do not move all JSON state
 directly into production tables.
 

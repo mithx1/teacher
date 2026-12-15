@@ -5,6 +5,7 @@ import { PageHeading, Status, usePageTitle } from '../components/common';
 import {
   AUTH_SESSION_CHANGE_EVENT,
   loadAuthSession,
+  requestPasswordRecovery,
   productionConnectionConfigured,
   resendConfirmation,
   signIn,
@@ -70,6 +71,7 @@ export function ProductionPage() {
     return (
       <SignInForm
         error={error}
+        onRecover={requestPasswordRecovery}
         onSignIn={async (email, password) => {
           setError('');
           setSession(await signIn(email, password));
@@ -129,15 +131,18 @@ export function ProductionPage() {
 
 function SignInForm({
   error,
+  onRecover,
   onSignIn,
   onSignUp,
 }: {
   error: string;
+  onRecover: (email: string) => Promise<void>;
   onSignIn: (email: string, password: string) => Promise<void>;
   onSignUp: (displayName: string, email: string, password: string) => Promise<void>;
 }) {
   const [searchParams] = useSearchParams();
   const [register, setRegister] = useState(false);
+  const [recover, setRecover] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -160,7 +165,10 @@ function SignInForm({
     setLocalError('');
     setMessage('');
     try {
-      if (register) {
+      if (recover) {
+        await onRecover(email);
+        setMessage('If an account exists for that email, a reset link has been sent. Check your inbox and spam or junk folder.');
+      } else if (register) {
         await onSignUp(displayName, email, password);
         setMessage(
           'Account created. Check your inbox and spam or junk folder for the confirmation email, then sign in.',
@@ -181,10 +189,10 @@ function SignInForm({
   return (
     <>
       <PageHeading sub="Your classes, roster, assessments and grades.">
-        Sign in to Gradebook
+        {recover ? 'Reset your password' : 'Sign in to Gradebook'}
       </PageHeading>
       <form className="card production-form" onSubmit={submit}>
-        {register && (
+        {register && !recover && (
           <label className="field">
             Name
             <input
@@ -200,20 +208,22 @@ function SignInForm({
           Email
           <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} autoComplete="username" />
         </label>
-        <label className="field">
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={6}
-            maxLength={128}
-            autoComplete={register ? 'new-password' : 'current-password'}
-          />
-        </label>
+        {!recover && (
+          <label className="field">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              minLength={6}
+              maxLength={128}
+              autoComplete={register ? 'new-password' : 'current-password'}
+            />
+          </label>
+        )}
         {localError && <p className="error-text" role="alert">{localError}</p>}
-        {message && <p className="status">{message}</p>}
+        {message && <p className="status" role="status">{message}</p>}
         {awaitingConfirmation && (
           <Button
             className="react-aria-Button"
@@ -234,19 +244,37 @@ function SignInForm({
           </Button>
         )}
         <Button className="react-aria-Button primary" type="submit" isDisabled={busy}>
-          {busy ? 'Working…' : register ? 'Create account' : 'Sign in'}
+          {busy ? 'Working…' : recover ? 'Send reset link' : register ? 'Create account' : 'Sign in'}
         </Button>
+        {!register && !recover && (
+          <Button
+            className="react-aria-Button"
+            type="button"
+            onPress={() => {
+              setRecover(true);
+              setLocalError('');
+              setMessage('');
+            }}
+          >
+            Forgot password?
+          </Button>
+        )}
         <Button
           className="react-aria-Button"
           type="button"
           onPress={() => {
-            setRegister((value) => !value);
+            if (recover) {
+              setRecover(false);
+            } else {
+              setRegister((value) => !value);
+            }
             setLocalError('');
             setMessage('');
             setAwaitingConfirmation(false);
+            setPassword('');
           }}
         >
-          {register ? 'I already have an account' : 'Create a test account'}
+          {recover ? 'Back to sign in' : register ? 'I already have an account' : 'Create a test account'}
         </Button>
       </form>
       <p className="muted small-text">

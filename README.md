@@ -200,13 +200,13 @@ Not yet connected to persistence:
 
 - student invitation emails or independent student logins
 - saving attendance or behavior referrals in normalized production tables
-- production grade-release, quarter-lock, export, account-recovery, and
+- production grade-release, quarter-lock, export, and
   notification workflows
 
 ## Production connection
 
-The `#/production` route provides sign-up/sign-in, profile provisioning,
-workspace discovery, and entry into the normalized teacher workflow.
+The `#/production` route provides sign-up/sign-in, password recovery, profile
+provisioning, workspace discovery, and entry into the normalized teacher workflow.
 
 Copy `.env.example` to `.env.local` and provide:
 

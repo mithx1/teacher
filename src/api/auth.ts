@@ -5,6 +5,7 @@ export interface AuthSession {
 }
 
 const SESSION_KEY = 'gradebook-production-auth';
+const PASSWORD_RECOVERY_KEY = 'gradebook-password-recovery';
 export const AUTH_SESSION_CHANGE_EVENT = 'gradebook-production-auth-change';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '');
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -15,6 +16,8 @@ const requireConfiguration = () => {
   }
   return { supabaseUrl, publishableKey };
 };
+
+const appRedirectUrl = () => new URL(import.meta.env.BASE_URL, window.location.href).href;
 
 const notifySessionChanged = () => {
   if (typeof window !== 'undefined') {
@@ -101,7 +104,7 @@ export async function signUp(
     throw new Error('Email or password is too long.');
   }
   const config = requireConfiguration();
-  const redirectTo = new URL(import.meta.env.BASE_URL, window.location.href).href;
+  const redirectTo = appRedirectUrl();
   const params = new URLSearchParams({ redirect_to: redirectTo });
   const response = await fetch(`${config.supabaseUrl}/auth/v1/signup?${params}`, {
     method: 'POST',
@@ -120,7 +123,7 @@ export async function signUp(
 
 export async function resendConfirmation(email: string): Promise<void> {
   const config = requireConfiguration();
-  const redirectTo = new URL(import.meta.env.BASE_URL, window.location.href).href;
+  const redirectTo = appRedirectUrl();
   const response = await fetch(`${config.supabaseUrl}/auth/v1/resend`, {
     method: 'POST',
     headers: {
@@ -138,8 +141,91 @@ export async function resendConfirmation(email: string): Promise<void> {
   }
 }
 
+export async function requestPasswordRecovery(email: string): Promise<void> {
+  if (email.length > 320) throw new Error('Email is too long.');
+  const config = requireConfiguration();
+  const params = new URLSearchParams({ redirect_to: appRedirectUrl() });
+  const response = await fetch(`${config.supabaseUrl}/auth/v1/recover?${params}`, {
+    method: 'POST',
+    headers: {
+      apikey: config.publishableKey,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ email }),
+  });
+  if (!response.ok) {
+    throw new Error('Could not send a reset email. Try again in a moment.');
+  }
+}
+
+function loadPasswordRecoveryToken(): string | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  const raw = sessionStorage.getItem(PASSWORD_RECOVERY_KEY);
+  if (!raw) return null;
+  try {
+    const recovery = JSON.parse(raw) as { accessToken?: unknown; expiresAt?: unknown };
+    if (
+      typeof recovery.accessToken !== 'string' ||
+      typeof recovery.expiresAt !== 'number' ||
+      !Number.isFinite(recovery.expiresAt) ||
+      recovery.expiresAt <= Date.now()
+    ) {
+      sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
+      return null;
+    }
+    return recovery.accessToken;
+  } catch {
+    sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
+    return null;
+  }
+}
+
+export function hasPasswordRecoverySession(): boolean {
+  return loadPasswordRecoveryToken() !== null;
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  if (password.length < 6 || password.length > 128) {
+    throw new Error('Password must be between 6 and 128 characters.');
+  }
+  const accessToken = loadPasswordRecoveryToken();
+  if (!accessToken) throw new Error('Reset link is invalid or expired. Request a new one.');
+  const config = requireConfiguration();
+  const response = await fetch(`${config.supabaseUrl}/auth/v1/user`, {
+    method: 'PUT',
+    headers: {
+      apikey: config.publishableKey,
+      authorization: `Bearer ${accessToken}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ password }),
+  });
+  if (!response.ok) {
+    if ([400, 401, 403].includes(response.status)) {
+      sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
+      throw new Error('Reset link is invalid or expired. Request a new one.');
+    }
+    throw new Error(`Password update failed (${response.status}). Try again.`);
+  }
+  sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
+}
+
 export function handleConfirmationRedirect(): void {
   const params = new URLSearchParams(window.location.hash.slice(1));
+  if (params.get('type') === 'recovery') {
+    const accessToken = params.get('access_token');
+    const expiresIn = Number(params.get('expires_in'));
+    if (accessToken && Number.isFinite(expiresIn) && expiresIn > 0) {
+      sessionStorage.setItem(PASSWORD_RECOVERY_KEY, JSON.stringify({
+        accessToken,
+        expiresAt: Date.now() + expiresIn * 1000,
+      }));
+    } else {
+      sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
+    }
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/reset-password`);
+    return;
+  }
   const success = params.get('type') === 'signup' && params.has('access_token');
   const error = params.has('error') && params.has('error_code');
   if (!success && !error) return;

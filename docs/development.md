@@ -148,6 +148,7 @@ change the hosted project. Signup requests use the current app's base URL;
 Supabase falls back to the Site URL if that redirect is not allowed. Existing
 confirmation emails retain their original redirect, so request a new email
 after updating the configuration.
+Password recovery uses the same application base URL and redirect allow-list.
 
 The allow-list is currently explicit in
 `supabase/functions/_shared/http.ts`: localhost Vite origins and
@@ -199,11 +200,13 @@ privacy requirements in `docs/mvp-scope.md` are complete.
 Open `/#/production`.
 
 1. Create a test account and complete the project's confirmation flow.
-2. Sign in.
-3. The backend provisions/maps the application user and first workspace.
-4. Select **Open my classes**.
-5. Add a class, synthetic roster, and assessment, then enter scores.
-6. Refresh and confirm the normalized records are still present.
+2. Use **Forgot password?** on the sign-in form to request a recovery email; follow
+   its link to set a new password.
+3. Sign in.
+4. The backend provisions/maps the application user and first workspace.
+5. Select **Open my classes**.
+6. Add a class, synthetic roster, and assessment, then enter scores.
+7. Refresh and confirm the normalized records are still present.
 
 ## State, conflicts, and resets
 

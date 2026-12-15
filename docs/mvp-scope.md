@@ -1,6 +1,6 @@
-# MVP scope (confirmed 2026-11-21)
+# MVP scope (confirmed 2026-11-21; updated 2026-12-15)
 
-Consolidated from ADR-001 to ADR-010. Updated 2026-11-21.
+Consolidated from ADR-001 to ADR-018.
 
 ## Who
 
@@ -9,7 +9,8 @@ Consolidated from ADR-001 to ADR-010. Updated 2026-11-21.
 
 ## Core workflow
 
-1. A teacher signs up and gets a **workspace**.
+1. A teacher signs up and gets a **workspace**. They can recover access with a
+   time-limited password-reset email. *(ADR-017, ADR-018)*
 2. The teacher creates a **school year** from a preset (JHS: 4 quarters / SHS: 2 semesters × 2 quarters) and creates **classes** (subject + section). Setup can be copied between sections. *(ADR-008)*
 3. The teacher chooses a **grading scheme template** (DepEd-style JHS/SHS or custom weighted categories) and adjusts it if needed. *(ADR-004)*
 4. The teacher **types roster entries into an editable table or pastes them in** (CSV or rows from a spreadsheet), checks the row-by-row validation, and confirms. Students receive **invite links** by email. Code-joins need teacher approval. *(ADR-007, ADR-010)*

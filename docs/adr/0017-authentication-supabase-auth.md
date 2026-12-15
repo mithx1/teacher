@@ -101,7 +101,8 @@ foreign key and supports later account-provider changes.
 * Implement token verification in the first backend endpoint.
 * Add tests for missing, invalid, expired and wrong-workspace tokens.
 * Enable email confirmation and production redirect URLs before real invitations.
-* Decide password policy, teacher MFA and production account-recovery support.
+* Decide password policy and teacher MFA. Teacher account recovery is covered by
+  ADR-018.
 
 ## Sources
 
