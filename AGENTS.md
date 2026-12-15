@@ -17,4 +17,8 @@ You are my product discovery partner and pragmatic software architect. Help me s
 
 ## Git commits
 
+- Group changes into focused commits, each with a clear, imperative subject
+  describing what changed. Follow the existing `type: description` style.
+- Add a short body when needed to explain why the change was made or important
+  limitations; keep unrelated changes in separate commits.
 - Do not add Copilot or other AI co-author attribution or trailers to commit messages.
