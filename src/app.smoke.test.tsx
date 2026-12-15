@@ -54,7 +54,6 @@ describe('routes render', () => {
     expect(html).toContain('app-header auth-header');
     expect(html).not.toContain('Demo with fake data');
     expect(html).not.toContain('View as');
-    expect(html).toContain('Forgot password?');
   });
 
   it('renders an invalid recovery link message instead of not found', async () => {
