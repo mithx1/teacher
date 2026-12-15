@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadProductionProfile, teacherWorkspaceToState } from './production';
+import { createProductionAssessment, loadProductionProfile, teacherWorkspaceToState } from './production';
 
 beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
@@ -18,6 +18,26 @@ describe('production errors', () => {
       refreshToken: 'refresh',
       expiresAt: Date.now() + 3_600_000,
     })).rejects.toThrow('already belongs to a roster entry');
+  });
+
+  it('explains how to recover from an operation target conflict', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ error: 'operation_target_mismatch' }),
+      { status: 409 },
+    )));
+
+    await expect(createProductionAssessment({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: Date.now() + 3_600_000,
+    }, {
+      operationId: 'operation',
+      classId: 'class',
+      periodId: 'period',
+      title: 'Quiz',
+      categoryId: 'ww',
+      maxPoints: 20,
+    })).rejects.toThrow('Refresh the page and check for the earlier change');
   });
 });
 

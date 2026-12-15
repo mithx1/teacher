@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(32);
 
 insert into app_users (id, email, display_name)
 values
@@ -11,7 +11,8 @@ values
 insert into workspaces (id, name, owner_user_id)
 values
   ('10000000-0000-4000-8000-000000000301', 'Pilot A', '10000000-0000-4000-8000-000000000101'),
-  ('10000000-0000-4000-8000-000000000302', 'Pilot B', '10000000-0000-4000-8000-000000000201');
+  ('10000000-0000-4000-8000-000000000302', 'Pilot B', '10000000-0000-4000-8000-000000000201'),
+  ('10000000-0000-4000-8000-000000000303', 'Pilot A second', '10000000-0000-4000-8000-000000000101');
 
 insert into workspace_members (workspace_id, user_id, role)
 values
@@ -212,6 +213,56 @@ select is(
   ),
   1,
   'repeating assessment creation does not create a duplicate'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000101',
+      '10000000-0000-4000-8000-000000000303',
+      'Math 9', 'Rizal', '2026–2027', 'deped-jhs-math-sci', true,
+      '10000000-0000-4000-8000-000000000401'
+    )
+  $$,
+  '22023', 'operation_target_mismatch',
+  'a class operation cannot be reused in another authorized workspace'
+);
+
+insert into operation_results
+select 'other-class', create_teacher_class(
+  '10000000-0000-4000-8000-000000000101',
+  '10000000-0000-4000-8000-000000000303',
+  'Science', 'Rizal', '2026–2027', 'deped-jhs-math-sci', false,
+  '10000000-0000-4000-8000-000000000403'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_assessment(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'other-class'),
+      (select (result ->> 'periodId')::uuid from operation_results where name = 'assessment'),
+      'Quiz 1', 'ww', 20, '10000000-0000-4000-8000-000000000501'
+    )
+  $$,
+  '22023', 'operation_target_mismatch',
+  'an assessment operation cannot be reused for another authorized class'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_assessment(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      (select gp.id from grading_periods gp
+       join classes c on c.term_id = gp.term_id
+       where c.id = (select (result ->> 'classId')::uuid from operation_results where name = 'class')
+         and gp.name = 'Quarter 2'),
+      'Quiz 1', 'ww', 20, '10000000-0000-4000-8000-000000000501'
+    )
+  $$,
+  '22023', 'operation_target_mismatch',
+  'an assessment operation cannot be reused for another grading period'
 );
 
 select lives_ok(

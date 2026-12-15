@@ -111,6 +111,9 @@ Deno.serve(async (request) => {
     if (!result.response.ok) {
       const detail = await result.response.text();
       console.error(`Failed teacher operation ${body.action}`, result.response.status, detail);
+      if (detail.includes('operation_target_mismatch')) {
+        return json({ error: 'operation_target_mismatch' }, { status: 409, headers });
+      }
       if (detail.includes('forbidden')) {
         return json({ error: 'teacher_operation_forbidden' }, { status: 403, headers });
       }
