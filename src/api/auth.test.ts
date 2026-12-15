@@ -52,6 +52,27 @@ describe('production auth', () => {
     expect(requestUrl.searchParams.get('redirect_to')).toBe('https://mithx1.github.io/teacher/');
   });
 
+  it('resends signup confirmation to the entered email', async () => {
+    vi.stubEnv('BASE_URL', './');
+    vi.stubGlobal('window', { location: new URL('https://mithx1.github.io/teacher/#/production') });
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { resendConfirmation } = await import('./auth');
+
+    await resendConfirmation('test@example.com');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://example.supabase.co/auth/v1/resend',
+      expect.objectContaining({
+        body: JSON.stringify({
+          type: 'signup',
+          email: 'test@example.com',
+          options: { email_redirect_to: 'https://mithx1.github.io/teacher/' },
+        }),
+      }),
+    );
+  });
+
   it.each([
     ['#access_token=secret&refresh_token=secret&type=signup', 'success'],
     ['#error=access_denied&error_code=otp_expired', 'error'],

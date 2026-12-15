@@ -118,6 +118,26 @@ export async function signUp(
   if (!response.ok) throw new Error('Sign-up failed. Use a different email or check the password.');
 }
 
+export async function resendConfirmation(email: string): Promise<void> {
+  const config = requireConfiguration();
+  const redirectTo = new URL(import.meta.env.BASE_URL, window.location.href).href;
+  const response = await fetch(`${config.supabaseUrl}/auth/v1/resend`, {
+    method: 'POST',
+    headers: {
+      apikey: config.publishableKey,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      type: 'signup',
+      email,
+      options: { email_redirect_to: redirectTo },
+    }),
+  });
+  if (!response.ok) {
+    throw new Error('Confirmation email could not be sent. Try again in a moment.');
+  }
+}
+
 export function handleConfirmationRedirect(): void {
   const params = new URLSearchParams(window.location.hash.slice(1));
   const success = params.get('type') === 'signup' && params.has('access_token');

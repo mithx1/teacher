@@ -6,6 +6,7 @@ import {
   AUTH_SESSION_CHANGE_EVENT,
   loadAuthSession,
   productionConnectionConfigured,
+  resendConfirmation,
   signIn,
   signOut,
   signUp,
@@ -151,6 +152,7 @@ function SignInForm({
       ? 'Email confirmed. Sign in to continue.'
       : '',
   );
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -160,7 +162,10 @@ function SignInForm({
     try {
       if (register) {
         await onSignUp(displayName, email, password);
-        setMessage('Account created. Confirm the email, then sign in.');
+        setMessage(
+          'Account created. Check your inbox and spam or junk folder for the confirmation email, then sign in.',
+        );
+        setAwaitingConfirmation(true);
         setRegister(false);
       } else {
         await onSignIn(email, password);
@@ -209,6 +214,25 @@ function SignInForm({
         </label>
         {localError && <p className="error-text" role="alert">{localError}</p>}
         {message && <p className="status">{message}</p>}
+        {awaitingConfirmation && (
+          <Button
+            className="react-aria-Button"
+            type="button"
+            isDisabled={busy}
+            onPress={() => {
+              setBusy(true);
+              setLocalError('');
+              void resendConfirmation(email)
+                .then(() => setMessage(
+                  'Confirmation email sent again. Check your inbox and spam or junk folder.',
+                ))
+                .catch((caught: unknown) => setLocalError(errorMessage(caught)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            Resend confirmation email
+          </Button>
+        )}
         <Button className="react-aria-Button primary" type="submit" isDisabled={busy}>
           {busy ? 'Working…' : register ? 'Create account' : 'Sign in'}
         </Button>
@@ -219,6 +243,7 @@ function SignInForm({
             setRegister((value) => !value);
             setLocalError('');
             setMessage('');
+            setAwaitingConfirmation(false);
           }}
         >
           {register ? 'I already have an account' : 'Create a test account'}
