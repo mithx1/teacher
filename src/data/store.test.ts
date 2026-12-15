@@ -92,6 +92,37 @@ describe('demo store', () => {
     expect(isValidDemoState(next)).toBe(true);
   });
 
+  it('rejects scores outside the assessment range and for unenrolled students', () => {
+    const state = createDemoState();
+    const action = {
+      type: 'setScore' as const,
+      assessmentId: 'm-quiz1',
+      studentId: 's1',
+      points: 999,
+      comment: '',
+    };
+    for (const points of [999, -1, NaN, Infinity]) {
+      expect(() => reducer(state, { ...action, points })).toThrow('Score is outside the assessment range.');
+    }
+    expect(() => reducer(state, { ...action, studentId: 'missing', points: 0 }))
+      .toThrow('student who is not enrolled');
+    expect(isValidDemoState(reducer(state, { ...action, points: 0 }))).toBe(true);
+    expect(isValidDemoState(reducer(state, { ...action, points: null }))).toBe(true);
+  });
+
+  it('rejects impossible attendance dates without rejecting leap days', () => {
+    const state = createDemoState();
+    const record = Object.values(state.attendance)[0];
+    const withDate = (date: string) => ({
+      ...state,
+      attendance: { [`${date}:${record.classId}:${record.studentId}`]: { ...record, date, occurrenceStartTime: undefined } },
+    });
+
+    expect(isValidDemoState(withDate('2026-02-31'))).toBe(false);
+    expect(isValidDemoState(withDate('2025-02-29'))).toBe(false);
+    expect(isValidDemoState(withDate('2024-02-29'))).toBe(true);
+  });
+
   it('reports a failed localStorage write', () => {
     const state = createDemoState();
     const storage = {

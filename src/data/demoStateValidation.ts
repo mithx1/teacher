@@ -24,6 +24,11 @@ const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 const isDate = (value: unknown): value is string =>
   isText(value) && !Number.isNaN(Date.parse(value));
+const isCalendarDate = (value: unknown): value is string => {
+  if (!isText(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
 const isNullableDate = (value: unknown): value is string | null =>
   value === null || isDate(value);
 const unique = (values: string[]) => new Set(values).size === values.length;
@@ -174,9 +179,7 @@ export function isValidDemoState(value: unknown): value is DemoState {
   if (!Object.entries(value.attendance).every(([key, record]) => {
     if (
       !isRecord(record) ||
-      !isText(record.date) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(record.date) ||
-      Number.isNaN(Date.parse(`${record.date}T12:00:00`)) ||
+      !isCalendarDate(record.date) ||
       !classById.has(record.classId as string) ||
       !studentIds.has(record.studentId as string) ||
       !isText(record.status) ||

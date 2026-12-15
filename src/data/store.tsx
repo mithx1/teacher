@@ -73,6 +73,13 @@ export function reducer(state: DemoState, action: Action): DemoState {
       if (!assessment) return state;
       if (action.comment.length > 2000) return state;
       const cls = state.classes.find((c) => c.id === assessment.classId);
+      if (!cls?.studentIds.includes(action.studentId)) {
+        throw new Error('Cannot save a score for a student who is not enrolled in the class.');
+      }
+      if (action.points !== null &&
+          (!Number.isFinite(action.points) || action.points < 0 || action.points > assessment.maxPoints)) {
+        throw new Error('Score is outside the assessment range.');
+      }
       const key = scoreKey(action.assessmentId, action.studentId);
       const prev = state.scores[key];
       if (!action.serverState && prev && prev.points === action.points && prev.comment === action.comment) return state;
