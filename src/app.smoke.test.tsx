@@ -64,8 +64,8 @@ describe('routes render', () => {
 
   it('roster page offers manual and bulk entry', async () => {
     const html = await render('/teacher/classes/math9-rizal/roster');
-    expect(html).toContain('Add one student');
-    expect(html).toContain('Preview student');
+    expect(html).toContain('+ Add row');
+    expect(html).toContain('Add <!-- -->0<!-- --> <!-- -->students');
     expect(html).toContain('Paste many students');
   });
 

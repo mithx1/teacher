@@ -118,7 +118,7 @@ but it is not approved for real classes or student logins.
    - Create or release an assessment.
    - Enter scores and comments.
    - Enable automatic release.
-   - Add one student manually on **Roster**, or paste many rows (and optionally use **Fill with sample rows**).
+   - On **Roster**, type students into the table (Enter adds a row), or paste many rows (optionally use **Fill with sample rows**), then select **Add students**.
    - Inspect the grading scheme and grade breakdown.
 2. **Student:** switch **View as** to **Student**.
    - Inspect the running grade and “so far, based on N of M assessments”.

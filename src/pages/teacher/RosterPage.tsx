@@ -3,7 +3,7 @@ import { Button, Input, Label, Text, TextArea, TextField } from 'react-aria-comp
 import { useParams } from 'react-router';
 import { addProductionStudents } from '../../api/production';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
-import { MAX_ROSTER_ROWS, parseRoster, type RosterRow } from '../../data/rosterImport';
+import { MAX_ROSTER_ROWS, parseRoster, validateRoster } from '../../data/rosterImport';
 import { classStudents, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { NotFound } from '../NotFound';
@@ -13,23 +13,82 @@ Carlo\tVillanueva\tcarlo.villanueva@example.com
 Bea\tAquino\tbea.aquino@example.com
 Liza\tTorres\tliza.torres@example`;
 
+const FIELD_LABELS = { firstName: 'First name', lastName: 'Last name', email: 'Email' };
+
+interface DraftRow {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+let nextRowId = 0;
+const blankRow = (): DraftRow => ({ id: nextRowId++, firstName: '', lastName: '', email: '' });
+const isBlank = (r: DraftRow) => !r.firstName.trim() && !r.lastName.trim() && !r.email.trim();
+
 export function RosterPage() {
   const { classId = '' } = useParams();
   const { state, dispatch, productionMode, productionSession, reloadProduction } = useStore();
   const [text, setText] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [preview, setPreview] = useState<RosterRow[] | null>(null);
+  const [rows, setRows] = useState<DraftRow[]>(() => [blankRow()]);
+  const [focusId, setFocusId] = useState<number | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const cls = getTeacherClass(state, classId);
   usePageTitle(cls ? `Roster · ${cls.subject} – ${cls.section}` : 'Roster');
   if (!cls) return <NotFound />;
 
   const students = classStudents(state, cls);
-  const valid = preview?.filter((r) => r.errors.length === 0) ?? [];
-  const invalidCount = (preview?.length ?? 0) - valid.length;
+  const filled = rows.filter((r) => !isBlank(r));
+  const results = validateRoster(
+    filled.map((r) => ({ ...r, line: rows.indexOf(r) + 1 })),
+    students.map((s) => s.email),
+  );
+  const checked = new Map(results.map((result, i) => [filled[i].id, result]));
+  const valid = results.filter((r) => r.errors.length === 0);
+  const invalidCount = results.length - valid.length;
+
+  function addRow() {
+    const row = blankRow();
+    setRows((current) => [...current, row]);
+    setFocusId(row.id);
+  }
+
+  function updateRow(id: number, field: keyof Omit<DraftRow, 'id'>, value: string) {
+    setRows((current) => current.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
+  }
+
+  async function save() {
+    if (!cls) return;
+    const toAdd = valid.map(({ firstName, lastName, email }) => ({ firstName, lastName, email }));
+    const savedIds = new Set(filled.filter((r) => checked.get(r.id)?.errors.length === 0).map((r) => r.id));
+    const count = `${toAdd.length} ${toAdd.length === 1 ? 'student' : 'students'}`;
+    setError('');
+    setSaving(true);
+    try {
+      if (productionMode && productionSession) {
+        await addProductionStudents(productionSession, cls.id, toAdd);
+        const refreshed = await reloadProduction();
+        setStatus(refreshed
+          ? `Added ${count} to the database.`
+          : `Added ${count} to the database. Refresh the page before adding more.`);
+      } else {
+        dispatch({ type: 'addStudents', classId: cls.id, students: toAdd });
+        setStatus(`Added ${count} to the demo.`);
+      }
+      // Keep rows that still need fixing; otherwise start over with one empty row.
+      // Filter current rows, not the ones captured at click time, so edits made during the save survive.
+      setRows((current) => {
+        const left = current.filter((r) => !isBlank(r) && !savedIds.has(r.id));
+        return left.length ? left : [blankRow()];
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The students could not be added.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <>
@@ -66,55 +125,84 @@ export function RosterPage() {
 
       <section aria-labelledby="import-h">
         <h2 id="import-h">Add students</h2>
-        <h3>Add one student</h3>
-        <form
-          className="manual-roster-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setPreview(parseRoster(
-              `${firstName.trim()}\t${lastName.trim()}\t${email.trim()}`,
-              students.map((s) => s.email),
-            ));
-          }}
-        >
-          <TextField
-            isRequired
-            maxLength={80}
-            value={firstName}
-            onChange={(value) => { setFirstName(value); setPreview(null); }}
-            autoComplete="given-name"
-          >
-            <Label>First name</Label>
-            <Input />
-          </TextField>
-          <TextField
-            isRequired
-            maxLength={80}
-            value={lastName}
-            onChange={(value) => { setLastName(value); setPreview(null); }}
-            autoComplete="family-name"
-          >
-            <Label>Last name</Label>
-            <Input />
-          </TextField>
-          <TextField
-            isRequired
-            type="email"
-            maxLength={254}
-            value={email}
-            onChange={(value) => { setEmail(value); setPreview(null); }}
-            autoComplete="email"
-          >
-            <Label>Email</Label>
-            <Input />
-          </TextField>
-          <Button className="react-aria-Button primary" type="submit">
-            Preview student
-          </Button>
+        <p>
+          Type students into the table. Press Enter or <strong>Add row</strong> for another row. Nothing is saved until
+          you press <strong>Add students</strong>.
+        </p>
+        {/* Enter in any cell submits this form, which adds a row; saving is a separate button. */}
+        {/* noValidate: the browser's email check would block adding rows; validateRoster reports problems instead. */}
+        <form noValidate onSubmit={(event) => { event.preventDefault(); addRow(); }}>
+          <div className="table-scroll" role="region" aria-labelledby="draft-h" tabIndex={0}>
+            <table className="roster-draft">
+              <caption id="draft-h" className="sr-only">New students, not saved yet</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Row</th>
+                  <th scope="col">First name</th>
+                  <th scope="col">Last name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Check</th>
+                  <th scope="col"><span className="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => {
+                  const result = checked.get(row.id);
+                  const n = index + 1;
+                  return (
+                    <tr key={row.id} className={result?.errors.length ? 'row-error' : undefined}>
+                      <td>{n}</td>
+                      {(['firstName', 'lastName', 'email'] as const).map((field) => (
+                        <td key={field}>
+                          <TextField
+                            aria-label={`${FIELD_LABELS[field]}, row ${n}`}
+                            type={field === 'email' ? 'email' : 'text'}
+                            maxLength={field === 'email' ? 254 : 80}
+                            value={row[field]}
+                            onChange={(value) => updateRow(row.id, field, value)}
+                          >
+                            <Input autoFocus={field === 'firstName' && row.id === focusId} spellCheck={false} />
+                          </TextField>
+                        </td>
+                      ))}
+                      <td>
+                        {!result ? '–' : result.errors.length
+                          ? <span className="error-text">⚠ {result.errors.join('; ')}</span>
+                          : '✓ OK'}
+                      </td>
+                      <td>
+                        <Button
+                          className="react-aria-Button small"
+                          aria-label={`Remove row ${n}`}
+                          onPress={() => setRows((current) => current.length > 1 ? current.filter((r) => r.id !== row.id) : [blankRow()])}
+                        >
+                          ✕
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="button-row">
+            <Button className="react-aria-Button" type="submit">+ Add row</Button>
+            <Button className="react-aria-Button primary" type="button" isDisabled={saving || valid.length === 0} onPress={save}>
+              Add {valid.length} {valid.length === 1 ? 'student' : 'students'}
+            </Button>
+          </div>
         </form>
+        {invalidCount > 0 && (
+          <p className="error-text">
+            {invalidCount} {invalidCount === 1 ? 'row has' : 'rows have'} problems and won't be added. Fix them, or
+            continue without them; they stay in the table.
+          </p>
+        )}
+        {error && <p className="error-text" role="alert">{error}</p>}
+        <Status message={status} />
 
         <h3>Paste many students</h3>
-        <TextField value={text} onChange={(v) => { setText(v); setPreview(null); }} className="react-aria-TextField">
+        <TextField value={text} onChange={setText} className="react-aria-TextField">
           <Label>Paste rows here</Label>
           <Text slot="description">
             Copy columns from Excel or Google Sheets: First name, Last name, Email (or Full name, Email). A header row is
@@ -123,88 +211,21 @@ export function RosterPage() {
           <TextArea rows={6} spellCheck={false} />
         </TextField>
         <div className="button-row">
-          <Button className="react-aria-Button primary" isDisabled={!text.trim()} onPress={() => setPreview(parseRoster(text, students.map((s) => s.email)))}>
-            Preview
+          <Button
+            className="react-aria-Button primary"
+            isDisabled={!text.trim()}
+            onPress={() => {
+              const pasted = parseRoster(text, []).map(({ firstName, lastName, email }) => ({ id: nextRowId++, firstName, lastName, email }));
+              setRows((current) => [...current.filter((r) => !isBlank(r)), ...pasted]);
+              setText('');
+            }}
+          >
+            Put rows in the table
           </Button>
-          <Button className="react-aria-Button" onPress={() => { setText(SAMPLE); setPreview(null); }}>
+          <Button className="react-aria-Button" onPress={() => setText(SAMPLE)}>
             Fill with sample rows
           </Button>
         </div>
-
-        {preview && (
-          <div className="preview">
-            <h3 id="preview-h">Preview: nothing has been saved yet</h3>
-            {preview.length === 0 ? (
-              <p>No rows found.</p>
-            ) : (
-              <div className="table-scroll" role="region" aria-labelledby="preview-h" tabIndex={0}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Row</th>
-                      <th scope="col">First name</th>
-                      <th scope="col">Last name</th>
-                      <th scope="col">Email</th>
-                      <th scope="col">Check</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.map((r) => (
-                      <tr key={r.line} className={r.errors.length ? 'row-error' : undefined}>
-                        <td>{r.line}</td>
-                        <td>{r.firstName || '–'}</td>
-                        <td>{r.lastName || '–'}</td>
-                        <td>{r.email || '–'}</td>
-                        <td>{r.errors.length ? <span className="error-text">⚠ {r.errors.join('; ')}</span> : '✓ OK'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {invalidCount > 0 && (
-              <p className="error-text">
-                {invalidCount} {invalidCount === 1 ? 'row has' : 'rows have'} problems and won't be added. Fix them in
-                the box above and preview again, or continue without them.
-              </p>
-            )}
-            <Button
-              className="react-aria-Button primary"
-              isDisabled={valid.length === 0}
-              onPress={async () => {
-                const students = valid.map(({ firstName, lastName, email }) => ({
-                  firstName,
-                  lastName,
-                  email,
-                }));
-                setError('');
-                try {
-                  if (productionMode && productionSession) {
-                    await addProductionStudents(productionSession, cls.id, students);
-                    const refreshed = await reloadProduction();
-                    setStatus(refreshed
-                      ? `Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the database.`
-                      : `Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the database. Refresh the page before adding more.`);
-                  } else {
-                    dispatch({ type: 'addStudents', classId: cls.id, students });
-                    setStatus(`Added ${valid.length} ${valid.length === 1 ? 'student' : 'students'} to the demo.`);
-                  }
-                  setFirstName('');
-                  setLastName('');
-                  setEmail('');
-                  setText('');
-                  setPreview(null);
-                } catch (caught) {
-                  setError(caught instanceof Error ? caught.message : 'The students could not be added.');
-                }
-              }}
-            >
-              Add {valid.length} {valid.length === 1 ? 'student' : 'students'}
-            </Button>
-          </div>
-        )}
-        {error && <p className="error-text" role="alert">{error}</p>}
-        <Status message={status} />
       </section>
     </>
   );
