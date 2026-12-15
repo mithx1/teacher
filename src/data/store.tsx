@@ -12,7 +12,7 @@ import {
   type ProductionWorkspace,
 } from '../api/production';
 import { createDemoState } from './demoData';
-import type { Assessment, BehaviorReferral, BehaviorReferralStage, DemoState, Role, Student } from './types';
+import type { Assessment, BehaviorReferral, BehaviorReferralStage, DemoState, Role, Score, Student } from './types';
 import { attendanceKey, scoreKey } from './types';
 import type { AttendanceStatus } from './types';
 export { isValidDemoState } from './demoStateValidation';
@@ -25,8 +25,15 @@ export type Action =
   | { type: 'setActiveTeacher'; teacherId: string }
   | { type: 'viewAsStudent'; studentId: string }
   | { type: 'hydrate'; state: DemoState }
-  | { type: 'setScore'; assessmentId: string; studentId: string; points: number | null; comment: string }
-  | { type: 'release'; assessmentId: string }
+  | {
+      type: 'setScore';
+      assessmentId: string;
+      studentId: string;
+      points: number | null;
+      comment: string;
+      serverState?: Pick<Score, 'updatedAt' | 'updatedAfterReleaseAt'> & { releasedAt: string | null };
+    }
+  | { type: 'release'; assessmentId: string; releasedAt?: string }
   | { type: 'setAutoRelease'; classId: string; value: boolean }
   | { type: 'addAssessment'; assessment: Omit<Assessment, 'id' | 'createdAt' | 'releasedAt'> }
   | { type: 'addStudents'; classId: string; students: Omit<Student, 'id' | 'status'>[] }
@@ -68,11 +75,13 @@ export function reducer(state: DemoState, action: Action): DemoState {
       const cls = state.classes.find((c) => c.id === assessment.classId);
       const key = scoreKey(action.assessmentId, action.studentId);
       const prev = state.scores[key];
-      if (prev && prev.points === action.points && prev.comment === action.comment) return state;
-      if (!prev && action.points === null && action.comment === '') return state;
+      if (!action.serverState && prev && prev.points === action.points && prev.comment === action.comment) return state;
+      if (!action.serverState && !prev && action.points === null && action.comment === '') return state;
       const t = now();
       // ADR-005: auto-release classes release an assessment as soon as scores are saved.
-      const releasedAt = assessment.releasedAt ?? (cls?.autoRelease ? t : null);
+      const releasedAt = action.serverState
+        ? action.serverState.releasedAt
+        : assessment.releasedAt ?? (cls?.autoRelease ? t : null);
       const assessments =
         releasedAt === assessment.releasedAt
           ? state.assessments
@@ -87,9 +96,11 @@ export function reducer(state: DemoState, action: Action): DemoState {
             studentId: action.studentId,
             points: action.points,
             comment: action.comment,
-            updatedAt: t,
+            updatedAt: action.serverState?.updatedAt ?? t,
             // ADR-006: changes after release are marked "Updated" for the student.
-            updatedAfterReleaseAt: assessment.releasedAt ? t : (prev?.updatedAfterReleaseAt ?? null),
+            updatedAfterReleaseAt: action.serverState
+              ? action.serverState.updatedAfterReleaseAt
+              : assessment.releasedAt ? t : (prev?.updatedAfterReleaseAt ?? null),
           },
         },
       };
@@ -98,7 +109,9 @@ export function reducer(state: DemoState, action: Action): DemoState {
       return {
         ...state,
         assessments: state.assessments.map((a) =>
-          a.id === action.assessmentId && !a.releasedAt ? { ...a, releasedAt: now() } : a,
+          a.id === action.assessmentId && (action.releasedAt !== undefined || !a.releasedAt)
+            ? { ...a, releasedAt: action.releasedAt ?? now() }
+            : a,
         ),
       };
     case 'setAutoRelease':

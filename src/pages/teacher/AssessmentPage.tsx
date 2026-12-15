@@ -52,9 +52,11 @@ export function AssessmentPage() {
                   setError('');
                   try {
                     if (productionMode && productionSession) {
-                      await releaseProductionAssessment(productionSession, assessment.id);
+                      const saved = await releaseProductionAssessment(productionSession, assessment.id);
+                      dispatch({ type: 'release', assessmentId: assessment.id, releasedAt: saved.releasedAt });
+                    } else {
+                      dispatch({ type: 'release', assessmentId: assessment.id });
                     }
-                    dispatch({ type: 'release', assessmentId: assessment.id });
                     setStatus('Released to students.');
                   } catch (caught) {
                     setError(errorMessage(caught));
@@ -82,15 +84,24 @@ export function AssessmentPage() {
               setError('');
               try {
                 if (productionMode && productionSession) {
-                  await saveProductionScore(productionSession, {
+                  const saved = await saveProductionScore(productionSession, {
                     assessmentId: assessment.id,
                     studentUserId: s.id,
                     points,
                     comment,
                     note: 'Updated during teacher pilot.',
                   });
+                  dispatch({
+                    type: 'setScore',
+                    assessmentId: assessment.id,
+                    studentId: s.id,
+                    points: saved.points,
+                    comment: saved.comment,
+                    serverState: saved,
+                  });
+                } else {
+                  dispatch({ type: 'setScore', assessmentId: assessment.id, studentId: s.id, points, comment });
                 }
-                dispatch({ type: 'setScore', assessmentId: assessment.id, studentId: s.id, points, comment });
                 setStatus(`Saved for ${fullName(s)}.`);
               } catch (caught) {
                 setError(errorMessage(caught));

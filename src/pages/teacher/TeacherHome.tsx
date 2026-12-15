@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -39,10 +39,11 @@ export function TeacherHome() {
         <h2>Classes</h2>
         {productionMode && databaseStatus === 'saved' && productionSession && databaseWorkspaceId && (
           <AddClass
-            onAdd={async (values) => {
+            onAdd={async (values, operationId) => {
               setError('');
               try {
                 await createProductionClass(productionSession, {
+                  operationId,
                   workspaceId: databaseWorkspaceId,
                   ...values,
                 });
@@ -130,7 +131,7 @@ function AddClass({
     schoolYear: string;
     schemeId: string;
     autoRelease: boolean;
-  }) => Promise<void>;
+  }, operationId: string) => Promise<void>;
 }) {
   const [subject, setSubject] = useState('');
   const [section, setSection] = useState('');
@@ -139,6 +140,7 @@ function AddClass({
   const [autoRelease, setAutoRelease] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const operationId = useRef(crypto.randomUUID());
 
   return (
     <DialogTrigger>
@@ -159,7 +161,8 @@ function AddClass({
                     schoolYear: schoolYear.trim(),
                     schemeId,
                     autoRelease,
-                  });
+                  }, operationId.current);
+                  operationId.current = crypto.randomUUID();
                   setSubject('');
                   setSection('');
                   close();

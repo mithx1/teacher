@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -81,9 +81,10 @@ export function ClassPage() {
           <h2 id="assessments-h">Assessments · {periodName}</h2>
           <AddAssessment
             categories={scheme.categories}
-            onAdd={async (title, categoryId, maxPoints) => {
+            onAdd={async (title, categoryId, maxPoints, operationId) => {
               if (productionMode && productionSession) {
                 await createProductionAssessment(productionSession, {
+                  operationId,
                   classId: cls.id,
                   periodId,
                   title,
@@ -136,9 +137,11 @@ export function ClassPage() {
                                   setError('');
                                   try {
                                     if (productionMode && productionSession) {
-                                      await releaseProductionAssessment(productionSession, a.id);
+                                      const saved = await releaseProductionAssessment(productionSession, a.id);
+                                      dispatch({ type: 'release', assessmentId: a.id, releasedAt: saved.releasedAt });
+                                    } else {
+                                      dispatch({ type: 'release', assessmentId: a.id });
                                     }
-                                    dispatch({ type: 'release', assessmentId: a.id });
                                     setStatus(`Released "${a.title}" to students.`);
                                   } catch (caught) {
                                     setError(errorMessage(caught));
@@ -211,7 +214,7 @@ function AddAssessment({
   onAdd,
 }: {
   categories: { id: string; name: string }[];
-  onAdd: (title: string, categoryId: string, maxPoints: number) => Promise<void>;
+  onAdd: (title: string, categoryId: string, maxPoints: number, operationId: string) => Promise<void>;
 }) {
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
@@ -220,6 +223,7 @@ function AddAssessment({
   const maxError = max !== '' && (!Number.isFinite(maxNumber) || maxNumber <= 0) ? 'Enter a number above 0' : undefined;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const operationId = useRef(crypto.randomUUID());
 
   return (
     <DialogTrigger>
@@ -234,7 +238,8 @@ function AddAssessment({
                 setBusy(true);
                 setError('');
                 try {
-                  await onAdd(title.trim(), categoryId, maxNumber);
+                  await onAdd(title.trim(), categoryId, maxNumber, operationId.current);
+                  operationId.current = crypto.randomUUID();
                   setTitle('');
                   setMax('');
                   close();

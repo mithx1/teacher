@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(29);
 
 insert into app_users (id, email, display_name)
 values
@@ -28,7 +28,8 @@ select 'class', create_teacher_class(
   'Rizal',
   '2026–2027',
   'deped-jhs-math-sci',
-  true
+  true,
+  '10000000-0000-4000-8000-000000000401'::uuid
 );
 
 select is(
@@ -55,7 +56,8 @@ select throws_ok(
       'Rizal',
       '2026–2027',
       'deped-jhs-math-sci',
-      false
+      false,
+      '10000000-0000-4000-8000-000000000402'::uuid
     )
   $$,
   'P0002',
@@ -144,12 +146,72 @@ select 'assessment', create_teacher_assessment(
   ),
   'Quiz 1',
   'ww',
-  20
+  20,
+  '10000000-0000-4000-8000-000000000501'::uuid
 );
 
 select ok(
   (select result ->> 'releasedAt' is null from operation_results where name = 'assessment'),
   'auto-release assessment remains a draft until a score is saved'
+);
+
+select lives_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000101',
+      '10000000-0000-4000-8000-000000000301',
+      'Math 9',
+      'Rizal',
+      '2026–2027',
+      'deped-jhs-math-sci',
+      true,
+      '10000000-0000-4000-8000-000000000401'::uuid
+    )
+  $$,
+  'repeating class creation is accepted'
+);
+
+select is(
+  (
+    select count(*)::int
+    from classes
+    where operation_id = '10000000-0000-4000-8000-000000000401'
+  ),
+  1,
+  'repeating class creation does not create a duplicate'
+);
+
+select lives_ok(
+  $$
+    select create_teacher_assessment(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      (
+        select gp.id
+        from grading_periods gp
+        join terms t on t.id = gp.term_id
+        join school_years sy on sy.id = t.school_year_id
+        where sy.workspace_id = '10000000-0000-4000-8000-000000000301'
+        order by gp.starts_on
+        limit 1
+      ),
+      'Quiz 1',
+      'ww',
+      20,
+      '10000000-0000-4000-8000-000000000501'::uuid
+    )
+  $$,
+  'repeating assessment creation is accepted'
+);
+
+select is(
+  (
+    select count(*)::int
+    from assessments
+    where operation_id = '10000000-0000-4000-8000-000000000501'
+  ),
+  1,
+  'repeating assessment creation does not create a duplicate'
 );
 
 select lives_ok(
@@ -176,6 +238,38 @@ select ok(
       and s.student_user_id = (select id from app_users where email = 'ana@example.invalid')
   ),
   'auto release is applied to the assessment without marking the initial score as an update'
+);
+
+select ok(
+  (
+    select (save_score(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'id')::uuid from operation_results where name = 'assessment'),
+      (select id from app_users where email = 'ana@example.invalid'),
+      18,
+      'Good work',
+      'Verify response'
+    ) ->> 'releasedAt') is not null
+  ),
+  'score saves return the authoritative release time'
+);
+
+select is(
+  (
+    get_teacher_workspaces('10000000-0000-4000-8000-000000000101')
+      -> 0 ->> 'name'
+  ),
+  'Pilot A',
+  'workspace discovery returns the teacher workspace'
+);
+
+select is(
+  (
+    get_teacher_workspaces('10000000-0000-4000-8000-000000000101')
+      -> 0 ? 'classes'
+  ),
+  false,
+  'workspace discovery does not load nested grade data'
 );
 
 select lives_ok(

@@ -156,6 +156,9 @@ auto-release and score changes. Score, release, and auto-release responses updat
 the current state directly. Structural changes reload the authorized workspace;
 a reload failure is reported separately from a successful write. Synthetic roster
 entries do not receive invitations or authenticate as students in this pilot.
+Class and assessment creation sends an operation ID so a lost HTTP response can
+be retried without creating a duplicate record. Score and release responses carry
+the authoritative database timestamps used by the browser.
 
 ## Backend boundary
 
@@ -175,7 +178,7 @@ Every protected function:
 1. checks the allowed request origin for CORS/browser requests
 2. validates the HTTP method
 3. resolves the Supabase bearer token to an `app_users` row
-4. validates and normalizes input
+4. reads a bounded request body, then validates and normalizes its input
 5. calls a narrowly scoped PostgreSQL function with `actor_user_id`
 6. returns a bounded application response
 

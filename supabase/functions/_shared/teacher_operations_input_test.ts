@@ -7,11 +7,13 @@ const assert = (condition: boolean, message: string) => {
 const workspaceId = '00000000-0000-4000-8000-000000000301';
 const classId = '00000000-0000-4000-8000-000000000701';
 const periodId = '00000000-0000-4000-8000-000000000601';
+const operationId = '00000000-0000-4000-8000-000000000901';
 
 Deno.test('accepts the five teacher operations', () => {
   const inputs = [
     {
       action: 'createClass',
+      operationId,
       workspaceId,
       subject: 'Math 9',
       section: 'Rizal',
@@ -26,6 +28,7 @@ Deno.test('accepts the five teacher operations', () => {
     },
     {
       action: 'createAssessment',
+      operationId,
       classId,
       periodId,
       title: 'Quiz 1',
@@ -44,6 +47,7 @@ Deno.test('rejects malformed and unbounded fields', () => {
   assert(
     !isTeacherOperationInput({
       action: 'createClass',
+      operationId,
       workspaceId,
       subject: ' ',
       section: 'Rizal',
@@ -55,6 +59,7 @@ Deno.test('rejects malformed and unbounded fields', () => {
   assert(
     !isTeacherOperationInput({
       action: 'createClass',
+      operationId,
       workspaceId,
       subject: 'Math 9',
       section: 'Rizal',
@@ -74,6 +79,7 @@ Deno.test('rejects malformed and unbounded fields', () => {
   assert(
     !isTeacherOperationInput({
       action: 'createAssessment',
+      operationId,
       classId,
       periodId,
       title: 'Quiz',
@@ -85,6 +91,7 @@ Deno.test('rejects malformed and unbounded fields', () => {
   assert(
     !isTeacherOperationInput({
       action: 'createAssessment',
+      operationId,
       classId,
       periodId,
       title: 'Quiz',

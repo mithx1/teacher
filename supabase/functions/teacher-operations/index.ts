@@ -1,5 +1,5 @@
 import { resolveAppUser, serviceRequest } from '../_shared/auth.ts';
-import { json, responseContext } from '../_shared/http.ts';
+import { json, readJsonBody, responseContext } from '../_shared/http.ts';
 import {
   isTeacherOperationInput,
   isUuid,
@@ -33,6 +33,7 @@ const operation = (
         school_year_value: input.schoolYear,
         scheme_id_value: input.schemeId,
         auto_release_value: input.autoRelease ?? false,
+        operation_id: input.operationId,
       });
     case 'addStudents':
       return rpc('add_teacher_students', {
@@ -48,6 +49,7 @@ const operation = (
         title_value: input.title,
         category_id_value: input.categoryId,
         max_points_value: input.maxPoints,
+        operation_id: input.operationId,
       });
     case 'releaseAssessment':
       return rpc('release_teacher_assessment', {
@@ -98,12 +100,9 @@ Deno.serve(async (request) => {
       return json(result.payload, { headers });
     }
 
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return json({ error: 'invalid_json' }, { status: 400, headers });
-    }
+    const parsed = await readJsonBody(request, 128 * 1024);
+    if (!parsed.ok) return json({ error: parsed.error }, { status: parsed.status, headers });
+    const body = parsed.value;
     if (!isTeacherOperationInput(body)) {
       return json({ error: 'invalid_request' }, { status: 400, headers });
     }

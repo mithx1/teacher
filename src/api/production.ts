@@ -8,11 +8,6 @@ export interface ProductionProfile {
   email: string;
 }
 
-export interface ProductionStudent {
-  id: string;
-  displayName: string;
-}
-
 export interface ProductionAssessment {
   id: string;
   title: string;
@@ -20,18 +15,9 @@ export interface ProductionAssessment {
   releasedAt: string | null;
 }
 
-export interface ProductionClass {
-  id: string;
-  subject: string;
-  section: string;
-  students: ProductionStudent[];
-  assessments: ProductionAssessment[];
-}
-
 export interface ProductionWorkspace {
   id: string;
   name: string;
-  classes: ProductionClass[];
 }
 
 export interface TeacherWorkspace {
@@ -75,6 +61,7 @@ export interface SavedScore {
   comment: string;
   updatedAfterReleaseAt: string | null;
   updatedAt: string;
+  releasedAt: string | null;
 }
 
 const endpoint = (name: string) => {
@@ -137,6 +124,7 @@ export const loadTeacherWorkspace = (session: AuthSession, workspaceId: string) 
 export const createProductionClass = (
   session: AuthSession,
   input: {
+    operationId: string;
     workspaceId: string;
     subject: string;
     section: string;
@@ -161,6 +149,7 @@ export const addProductionStudents = (
 export const createProductionAssessment = (
   session: AuthSession,
   input: {
+    operationId: string;
     classId: string;
     periodId: string;
     title: string;

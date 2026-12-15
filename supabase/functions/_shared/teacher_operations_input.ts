@@ -7,6 +7,7 @@ export interface SyntheticStudentInput {
 export type TeacherOperationInput =
   | {
     action: 'createClass';
+    operationId: string;
     workspaceId: string;
     subject: string;
     section: string;
@@ -21,6 +22,7 @@ export type TeacherOperationInput =
   }
   | {
     action: 'createAssessment';
+    operationId: string;
     classId: string;
     periodId: string;
     title: string;
@@ -62,6 +64,7 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
   switch (input.action) {
     case 'createClass':
       return (
+        isUuid(input.operationId) &&
         isUuid(input.workspaceId) &&
         isText(input.subject, 160) &&
         isText(input.section, 160) &&
@@ -85,6 +88,7 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
       );
     case 'createAssessment':
       return (
+        isUuid(input.operationId) &&
         isUuid(input.classId) &&
         isUuid(input.periodId) &&
         isText(input.title, 200) &&

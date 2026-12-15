@@ -31,3 +31,42 @@ export const requiredEnv = (name: string): string => {
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
 };
+
+export async function readJsonBody(
+  request: Request,
+  maxBytes: number,
+): Promise<
+  { ok: true; value: unknown } |
+  { ok: false; error: 'invalid_json' | 'payload_too_large'; status: 400 | 413 }
+> {
+  const contentLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return { ok: false, error: 'payload_too_large', status: 413 };
+  }
+  if (!request.body) return { ok: false, error: 'invalid_json', status: 400 };
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maxBytes) {
+        await reader.cancel();
+        return { ok: false, error: 'payload_too_large', status: 413 };
+      }
+      chunks.push(value);
+    }
+    const combined = new Uint8Array(bytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(combined)) };
+  } catch {
+    return { ok: false, error: 'invalid_json', status: 400 };
+  }
+}

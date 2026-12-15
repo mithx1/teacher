@@ -13,17 +13,16 @@ import {
 } from '../api/auth';
 import {
   loadProductionProfile,
-  loadProductionWorkspaces,
   type ProductionProfile,
-  type ProductionWorkspace,
 } from '../api/production';
+import { useStore } from '../data/store';
 
 export function ProductionPage() {
   usePageTitle('Sign in');
   const navigate = useNavigate();
+  const { databaseStatus, databaseError, databaseWorkspaces } = useStore();
   const [session, setSession] = useState<AuthSession | null>(loadAuthSession);
   const [profile, setProfile] = useState<ProductionProfile | null>(null);
-  const [workspaces, setWorkspaces] = useState<ProductionWorkspace[]>([]);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [loadingSession, setLoadingSession] = useState(Boolean(session));
@@ -34,7 +33,6 @@ export function ProductionPage() {
       setSession(next);
       if (!next) {
         setProfile(null);
-        setWorkspaces([]);
         setStatus('');
       }
     };
@@ -45,11 +43,8 @@ export function ProductionPage() {
   useEffect(() => {
     if (!session) return;
     setLoadingSession(true);
-    void Promise.all([loadProductionProfile(session), loadProductionWorkspaces(session)])
-      .then(([nextProfile, nextWorkspaces]) => {
-        setProfile(nextProfile);
-        setWorkspaces(nextWorkspaces);
-      })
+    void loadProductionProfile(session)
+      .then(setProfile)
       .catch((caught: unknown) => {
         setError(errorMessage(caught));
       })
@@ -102,7 +97,6 @@ export function ProductionPage() {
               .finally(() => {
                 setSession(null);
                 setProfile(null);
-                setWorkspaces([]);
                 setStatus('');
               });
           }}
@@ -112,9 +106,11 @@ export function ProductionPage() {
       </div>
       <Status message={status} />
       {error && <p className="error-text" role="alert">{error}</p>}
-      {loadingSession ? (
+      {loadingSession || databaseStatus === 'loading' ? (
         <p>Loading workspace…</p>
-      ) : workspaces.length === 0 ? (
+      ) : databaseError ? (
+        <p className="error-text" role="alert">{databaseError}</p>
+      ) : databaseWorkspaces.length === 0 ? (
         <p className="warning">No teacher workspaces were returned for this account.</p>
       ) : (
         <section className="card">

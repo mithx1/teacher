@@ -1,5 +1,5 @@
 import { resolveAppUser, serviceRequest } from '../_shared/auth.ts';
-import { json, responseContext } from '../_shared/http.ts';
+import { json, readJsonBody, responseContext } from '../_shared/http.ts';
 import { isSaveScoreInput } from '../_shared/save_score_input.ts';
 
 Deno.serve(async (request) => {
@@ -17,12 +17,9 @@ Deno.serve(async (request) => {
     const user = await resolveAppUser(request, headers);
     if (user instanceof Response) return user;
 
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return json({ error: 'invalid_json' }, { status: 400, headers });
-    }
+    const parsed = await readJsonBody(request, 8 * 1024);
+    if (!parsed.ok) return json({ error: parsed.error }, { status: parsed.status, headers });
+    const body = parsed.value;
     if (!isSaveScoreInput(body)) {
       return json({ error: 'invalid_request' }, { status: 400, headers });
     }

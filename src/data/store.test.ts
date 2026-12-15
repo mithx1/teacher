@@ -28,6 +28,47 @@ describe('demo store', () => {
     expect(changed.scores['m-seat1:s1'].updatedAfterReleaseAt).not.toBeNull();
   });
 
+  it('uses server state when a stale tab saves a score', () => {
+    const state = createDemoState();
+    const next = reducer(state, {
+      type: 'setScore',
+      assessmentId: 'm-seat1',
+      studentId: 's1',
+      points: 9,
+      comment: '',
+      serverState: {
+        releasedAt: '2026-12-15T08:00:00.000Z',
+        updatedAt: '2026-12-15T08:00:01.000Z',
+        updatedAfterReleaseAt: '2026-12-15T08:00:01.000Z',
+      },
+    });
+
+    expect(next.assessments.find((assessment) => assessment.id === 'm-seat1')?.releasedAt)
+      .toBe('2026-12-15T08:00:00.000Z');
+    expect(next.scores['m-seat1:s1'].updatedAfterReleaseAt)
+      .toBe('2026-12-15T08:00:01.000Z');
+  });
+
+  it('keeps a canonical null correction marker from the server', () => {
+    const state = createDemoState();
+    state.assessments.find((assessment) => assessment.id === 'm-seat1')!.releasedAt =
+      '2026-12-15T08:00:00.000Z';
+    const next = reducer(state, {
+      type: 'setScore',
+      assessmentId: 'm-seat1',
+      studentId: 's1',
+      points: 9,
+      comment: 'Initial save',
+      serverState: {
+        releasedAt: '2026-12-15T08:00:00.000Z',
+        updatedAt: '2026-12-15T08:00:01.000Z',
+        updatedAfterReleaseAt: null,
+      },
+    });
+
+    expect(next.scores['m-seat1:s1'].updatedAfterReleaseAt).toBeNull();
+  });
+
   it('rejects malformed persisted demo state', () => {
     expect(isValidDemoState({ version: 3 })).toBe(false);
     expect(isValidDemoState({ ...createDemoState(), classes: null })).toBe(false);
