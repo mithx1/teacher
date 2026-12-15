@@ -32,9 +32,7 @@ function splitLine(line: string): string[] {
 }
 
 export function parseRoster(text: string, existingEmails: string[]): RosterRow[] {
-  const existing = new Set(existingEmails.map((e) => e.toLowerCase()));
-  const seen = new Map<string, number>();
-  const rows: RosterRow[] = [];
+  const rows: Omit<RosterRow, 'errors'>[] = [];
 
   text.split(/\r?\n/).forEach((raw, i) => {
     if (!raw.trim()) return;
@@ -65,6 +63,19 @@ export function parseRoster(text: string, existingEmails: string[]): RosterRow[]
       firstName = email ? '' : (cells[0] ?? '');
     }
 
+    rows.push({ line: i + 1, firstName, lastName, email });
+  });
+  return validateRoster(rows, existingEmails);
+}
+
+/** Checks rows entered by hand or parsed from a paste. `line` is shown in duplicate messages. */
+export function validateRoster(input: Omit<RosterRow, 'errors'>[], existingEmails: string[]): RosterRow[] {
+  const existing = new Set(existingEmails.map((e) => e.toLowerCase()));
+  const seen = new Map<string, number>();
+  return input.map((row, index) => {
+    const firstName = row.firstName.trim();
+    const lastName = row.lastName.trim();
+    const email = row.email.trim();
     const errors: string[] = [];
     if (!firstName) errors.push('Missing first name');
     if (!lastName) errors.push('Missing last name');
@@ -73,12 +84,10 @@ export function parseRoster(text: string, existingEmails: string[]): RosterRow[]
     const lower = email.toLowerCase();
     if (email && existing.has(lower)) errors.push('Already on this roster');
     if (email && seen.has(lower)) errors.push(`Duplicate of row ${seen.get(lower)}`);
-    if (email && !seen.has(lower)) seen.set(lower, i + 1);
-    if (rows.length >= MAX_ROSTER_ROWS) {
+    if (email && !seen.has(lower)) seen.set(lower, row.line);
+    if (index >= MAX_ROSTER_ROWS) {
       errors.push(`Only ${MAX_ROSTER_ROWS} rows can be added at once`);
     }
-
-    rows.push({ line: i + 1, firstName, lastName, email, errors });
+    return { line: row.line, firstName, lastName, email, errors };
   });
-  return rows;
 }

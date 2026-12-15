@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ROSTER_ROWS, parseRoster } from './rosterImport';
+import { MAX_ROSTER_ROWS, parseRoster, validateRoster } from './rosterImport';
 import { createDemoState } from './demoData';
 import { reducer } from './store';
 
@@ -62,5 +62,21 @@ describe('parseRoster', () => {
 
     expect(next.students).toHaveLength(originalStudentCount);
     expect(next.classes[1].studentIds).toContain('s1');
+  });
+});
+
+describe('validateRoster', () => {
+  it('trims typed rows and reports duplicates by table row number', () => {
+    const rows = validateRoster(
+      [
+        { line: 1, firstName: ' Juan ', lastName: 'Dela Cruz', email: 'juan@example.com ' },
+        { line: 3, firstName: 'Juana', lastName: 'Cruz', email: 'JUAN@example.com' },
+        { line: 4, firstName: 'Ana', lastName: '', email: 'ana@example.com' },
+      ],
+      [],
+    );
+    expect(rows[0]).toMatchObject({ firstName: 'Juan', email: 'juan@example.com', errors: [] });
+    expect(rows[1].errors).toEqual(['Duplicate of row 1']);
+    expect(rows[2].errors).toEqual(['Missing last name']);
   });
 });
