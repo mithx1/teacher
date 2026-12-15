@@ -6,6 +6,8 @@
 - npm
 - Deno 2 for Edge Function tests and type checks
 - Supabase CLI for database tests and local backend development
+- Docker Desktop for local Supabase on Windows (the engine can remain stopped
+  until database work starts)
 
 The prototype works without Deno or Supabase. Those tools are needed only for
 the backend slice and the same checks run in CI.
@@ -33,8 +35,8 @@ Backend checks used by CI:
 ```sh
 deno test supabase/functions/_shared/*_test.ts
 deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts
-npm exec supabase -- start
-npm exec supabase -- test db
+npm run db:start
+npm run db:test
 ```
 
 If a test depends on a local browser API or a reducer, prefer focused Vitest
@@ -93,9 +95,13 @@ seed SQL is under `db/dev/` and can be applied deliberately when needed.
 ### Start locally
 
 ```sh
-npm exec supabase -- start
-npm exec supabase -- status
+npm run db:start
+npm run db:status
 ```
+
+The Supabase CLI uses Docker; Podman can also be configured as the Docker
+socket provider. Docker Desktop is the documented project path. Start Docker
+Desktop and verify the engine with `docker info` before running `npm run db:start`.
 
 The usual local services are:
 
@@ -108,6 +114,18 @@ The usual local services are:
 
 Use the values from `supabase status` rather than assuming they have not
 changed.
+
+Run the database suite after the containers are available:
+
+```sh
+npm run db:test
+```
+
+Stop and remove the local Supabase containers when finished:
+
+```sh
+npm run db:stop
+```
 
 ### Run the browser against Supabase
 
