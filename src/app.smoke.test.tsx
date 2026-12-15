@@ -60,6 +60,8 @@ describe('routes render', () => {
     const html = await render('/reset-password');
     expect(html).toContain('This reset link is invalid or expired.');
     expect(html).not.toContain('Page not found');
+    expect(html).not.toContain('Demo with fake data');
+    expect(html).not.toContain('View as');
   });
 
   it('teacher gradebook shows drafts and grades', async () => {

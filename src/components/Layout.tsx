@@ -19,7 +19,9 @@ export function Layout() {
   } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const authLandingPage = location.pathname === '/production' && !productionMode;
+  const authPage =
+    location.pathname === '/reset-password' ||
+    (location.pathname === '/production' && !productionMode);
   const role: Role = location.pathname.startsWith('/student')
     ? 'student'
     : location.pathname.startsWith('/principal')
@@ -52,7 +54,7 @@ export function Layout() {
       >
         Skip to content
       </a>
-      {!authLandingPage && <div className="demo-banner" role="note">
+      {!authPage && <div className="demo-banner" role="note">
         <span>
           <strong>{productionMode ? 'Teacher pilot.' : 'Demo with fake data.'}</strong>{' '}
           {productionMode
@@ -99,11 +101,11 @@ export function Layout() {
           </Link>
         </div>
       </div>}
-      <header className={`app-header${authLandingPage ? ' auth-header' : ''}`}>
+      <header className={`app-header${authPage ? ' auth-header' : ''}`}>
         <p className="brand">
-          Gradebook {!authLandingPage && <span className="brand-tag">prototype</span>}
+          Gradebook {!authPage && <span className="brand-tag">prototype</span>}
         </p>
-        {!authLandingPage && (
+        {!authPage && (
         <div className="view-controls">
           {!productionMode && (
             <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
