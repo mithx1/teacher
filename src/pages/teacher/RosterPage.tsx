@@ -115,7 +115,11 @@ export function RosterPage() {
                     {s.lastName}, {s.firstName}
                   </th>
                   <td>{s.email}</td>
-                  <td>{s.status === 'active' ? 'Active' : <Badge tone="draft">Invite sent</Badge>}</td>
+                  <td>
+                    {productionMode
+                      ? 'Roster only'
+                      : s.status === 'active' ? 'Active' : <Badge tone="draft">Invite sent</Badge>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -160,6 +164,7 @@ export function RosterPage() {
                             maxLength={field === 'email' ? 254 : 80}
                             value={row[field]}
                             onChange={(value) => updateRow(row.id, field, value)}
+                            isDisabled={saving}
                           >
                             <Input autoFocus={field === 'firstName' && row.id === focusId} spellCheck={false} />
                           </TextField>
@@ -174,6 +179,7 @@ export function RosterPage() {
                         <Button
                           className="react-aria-Button small"
                           aria-label={`Remove row ${n}`}
+                          isDisabled={saving}
                           onPress={() => setRows((current) => current.length > 1 ? current.filter((r) => r.id !== row.id) : [blankRow()])}
                         >
                           ✕
@@ -186,7 +192,7 @@ export function RosterPage() {
             </table>
           </div>
           <div className="button-row">
-            <Button className="react-aria-Button" type="submit">+ Add row</Button>
+            <Button className="react-aria-Button" type="submit" isDisabled={saving}>+ Add row</Button>
             <Button className="react-aria-Button primary" type="button" isDisabled={saving || valid.length === 0} onPress={save}>
               Add {valid.length} {valid.length === 1 ? 'student' : 'students'}
             </Button>
@@ -202,7 +208,7 @@ export function RosterPage() {
         <Status message={status} />
 
         <h3>Paste many students</h3>
-        <TextField value={text} onChange={setText} className="react-aria-TextField">
+        <TextField value={text} onChange={setText} className="react-aria-TextField" isDisabled={saving}>
           <Label>Paste rows here</Label>
           <Text slot="description">
             Copy columns from Excel or Google Sheets: First name, Last name, Email (or Full name, Email). A header row is
@@ -213,7 +219,7 @@ export function RosterPage() {
         <div className="button-row">
           <Button
             className="react-aria-Button primary"
-            isDisabled={!text.trim()}
+            isDisabled={saving || !text.trim()}
             onPress={() => {
               const pasted = parseRoster(text, []).map(({ firstName, lastName, email }) => ({ id: nextRowId++, firstName, lastName, email }));
               setRows((current) => [...current.filter((r) => !isBlank(r)), ...pasted]);
@@ -222,7 +228,7 @@ export function RosterPage() {
           >
             Put rows in the table
           </Button>
-          <Button className="react-aria-Button" onPress={() => setText(SAMPLE)}>
+          <Button className="react-aria-Button" isDisabled={saving} onPress={() => setText(SAMPLE)}>
             Fill with sample rows
           </Button>
         </div>
