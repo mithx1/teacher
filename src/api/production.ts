@@ -1,4 +1,5 @@
 import { refreshAuthSession, type AuthSession } from './auth';
+import { fetchWithTimeout } from './http';
 import type { DemoState } from '../data/types';
 import { scoreKey } from '../data/types';
 
@@ -70,30 +71,68 @@ const endpoint = (name: string) => {
   return `${url}/functions/v1/${name}`;
 };
 
+const inFlightReads = new Map<string, Promise<unknown>>();
+const unknownWriteOutcome =
+  'The change may still be processing or may already have been saved. Wait, then refresh and check before trying again.';
+
 async function request<T>(
   session: AuthSession,
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
   const refreshed = await refreshAuthSession(session);
-  const response = await fetch(endpoint(path), {
-    ...init,
-    headers: {
-      authorization: `Bearer ${refreshed.accessToken}`,
-      ...init.headers,
-    },
+  const isWrite = (init.method ?? 'GET').toUpperCase() !== 'GET';
+  const perform = async () => {
+    const url = endpoint(path);
+    let response: Response;
+    try {
+      response = await fetchWithTimeout(url, {
+        ...init,
+        headers: {
+          authorization: `Bearer ${refreshed.accessToken}`,
+          ...init.headers,
+        },
+      });
+    } catch (error) {
+      if (isWrite) throw new Error(unknownWriteOutcome, { cause: error });
+      throw error;
+    }
+    if (!response.ok) {
+      if (response.status === 429) {
+        const retryAfter = response.headers.get('retry-after');
+        const suffix = retryAfter ? ` Try again in ${retryAfter} seconds.` : ' Try again in a moment.';
+        throw new Error(`Supabase is temporarily limiting requests.${suffix}`);
+      }
+      if (isWrite && (response.status === 408 || response.status >= 500)) {
+        throw new Error(unknownWriteOutcome);
+      }
+      const error = await response.json().catch(() => null) as { error?: string } | null;
+      if (error?.error === 'account_invite_required') {
+        throw new Error('This email already belongs to a roster entry. Student account linking is not enabled in the teacher pilot.');
+      }
+      if (error?.error === 'operation_target_mismatch') {
+        throw new Error('This request was already used for a different workspace, class, or period. Refresh the page and check for the earlier change before trying again.');
+      }
+      throw new Error(error?.error ?? `Request failed with status ${response.status}.`);
+    }
+    try {
+      return await response.json() as T;
+    } catch (error) {
+      if (isWrite) throw new Error(unknownWriteOutcome, { cause: error });
+      throw error;
+    }
+  };
+
+  if (isWrite || path.startsWith('teacher-operations?')) return perform();
+
+  const requestKey = `${refreshed.accessToken}:${path}`;
+  const existing = inFlightReads.get(requestKey);
+  if (existing) return existing as Promise<T>;
+  const pending = perform().finally(() => {
+    if (inFlightReads.get(requestKey) === pending) inFlightReads.delete(requestKey);
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => null) as { error?: string } | null;
-    if (error?.error === 'account_invite_required') {
-      throw new Error('This email already belongs to a roster entry. Student account linking is not enabled in the teacher pilot.');
-    }
-    if (error?.error === 'operation_target_mismatch') {
-      throw new Error('This request was already used for a different workspace, class, or period. Refresh the page and check for the earlier change before trying again.');
-    }
-    throw new Error(error?.error ?? `Request failed with status ${response.status}.`);
-  }
-  return response.json() as Promise<T>;
+  inFlightReads.set(requestKey, pending);
+  return pending;
 }
 
 export const loadProductionProfile = (session: AuthSession) =>

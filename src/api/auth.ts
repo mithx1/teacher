@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from './http';
+
 export interface AuthSession {
   accessToken: string;
   refreshToken: string;
@@ -6,6 +8,8 @@ export interface AuthSession {
 
 const SESSION_KEY = 'gradebook-production-auth';
 const PASSWORD_RECOVERY_KEY = 'gradebook-password-recovery';
+const EMAIL_ACTION_COOLDOWN_KEY = 'gradebook-email-actions';
+const EMAIL_ACTION_COOLDOWN_MS = 60_000;
 export const AUTH_SESSION_CHANGE_EVENT = 'gradebook-production-auth-change';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '');
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -28,6 +32,39 @@ const notifySessionChanged = () => {
 const clearStoredSession = () => {
   sessionStorage.removeItem(SESSION_KEY);
   notifySessionChanged();
+};
+
+const assertEmailActionAllowed = (action: string, email: string) => {
+  if (typeof sessionStorage === 'undefined') return;
+  const key = `${action}:${email.trim().toLowerCase()}`;
+  let actions: Record<string, number> = {};
+  try {
+    actions = JSON.parse(sessionStorage.getItem(EMAIL_ACTION_COOLDOWN_KEY) ?? '{}') as
+      Record<string, number>;
+  } catch {
+    sessionStorage.removeItem(EMAIL_ACTION_COOLDOWN_KEY);
+  }
+  const waitMs = (actions[key] ?? 0) + EMAIL_ACTION_COOLDOWN_MS - Date.now();
+  if (waitMs > 0) {
+    throw new Error(`Please wait ${Math.ceil(waitMs / 1000)} seconds before sending another email.`);
+  }
+};
+
+const recordEmailAction = (action: string, email: string) => {
+  if (typeof sessionStorage === 'undefined') return;
+  const key = `${action}:${email.trim().toLowerCase()}`;
+  let actions: Record<string, number> = {};
+  try {
+    actions = JSON.parse(sessionStorage.getItem(EMAIL_ACTION_COOLDOWN_KEY) ?? '{}') as
+      Record<string, number>;
+  } catch {
+    actions = {};
+  }
+  for (const [savedKey, savedAt] of Object.entries(actions)) {
+    if (savedAt + EMAIL_ACTION_COOLDOWN_MS <= Date.now()) delete actions[savedKey];
+  }
+  actions[key] = Date.now();
+  sessionStorage.setItem(EMAIL_ACTION_COOLDOWN_KEY, JSON.stringify(actions));
 };
 
 let refreshInFlight: { refreshToken: string; promise: Promise<AuthSession> } | null = null;
@@ -60,7 +97,7 @@ export function loadAuthSession(): AuthSession | null {
 
 export async function signIn(email: string, password: string): Promise<AuthSession> {
   const config = requireConfiguration();
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=password`, {
+  const response = await fetchWithTimeout(`${config.supabaseUrl}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
@@ -103,10 +140,11 @@ export async function signUp(
   if (email.length > 320 || password.length > 128) {
     throw new Error('Email or password is too long.');
   }
+  assertEmailActionAllowed('confirmation', email);
   const config = requireConfiguration();
   const redirectTo = appRedirectUrl();
   const params = new URLSearchParams({ redirect_to: redirectTo });
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/signup?${params}`, {
+  const response = await fetchWithTimeout(`${config.supabaseUrl}/auth/v1/signup?${params}`, {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
@@ -119,12 +157,14 @@ export async function signUp(
     }),
   });
   if (!response.ok) throw new Error('Sign-up failed. Use a different email or check the password.');
+  recordEmailAction('confirmation', email);
 }
 
 export async function resendConfirmation(email: string): Promise<void> {
+  assertEmailActionAllowed('confirmation', email);
   const config = requireConfiguration();
   const redirectTo = appRedirectUrl();
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/resend`, {
+  const response = await fetchWithTimeout(`${config.supabaseUrl}/auth/v1/resend`, {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
@@ -139,13 +179,15 @@ export async function resendConfirmation(email: string): Promise<void> {
   if (!response.ok) {
     throw new Error('Confirmation email could not be sent. Try again in a moment.');
   }
+  recordEmailAction('confirmation', email);
 }
 
 export async function requestPasswordRecovery(email: string): Promise<void> {
   if (email.length > 320) throw new Error('Email is too long.');
+  assertEmailActionAllowed('recovery', email);
   const config = requireConfiguration();
   const params = new URLSearchParams({ redirect_to: appRedirectUrl() });
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/recover?${params}`, {
+  const response = await fetchWithTimeout(`${config.supabaseUrl}/auth/v1/recover?${params}`, {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
@@ -156,6 +198,7 @@ export async function requestPasswordRecovery(email: string): Promise<void> {
   if (!response.ok) {
     throw new Error('Could not send a reset email. Try again in a moment.');
   }
+  recordEmailAction('recovery', email);
 }
 
 function loadPasswordRecoveryToken(): string | null {
@@ -191,7 +234,7 @@ export async function updatePassword(password: string): Promise<void> {
   const accessToken = loadPasswordRecoveryToken();
   if (!accessToken) throw new Error('Reset link is invalid or expired. Request a new one.');
   const config = requireConfiguration();
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/user`, {
+  const response = await fetchWithTimeout(`${config.supabaseUrl}/auth/v1/user`, {
     method: 'PUT',
     headers: {
       apikey: config.publishableKey,
@@ -256,7 +299,7 @@ export async function refreshAuthSession(session: AuthSession): Promise<AuthSess
 
 async function refreshRemoteSession(session: AuthSession): Promise<AuthSession> {
   const config = requireConfiguration();
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+  const response = await fetchWithTimeout(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
@@ -301,7 +344,7 @@ export async function signOut(session: AuthSession): Promise<void> {
   const config = requireConfiguration();
   try {
     await refreshAuthSession(session);
-    const response = await fetch(`${config.supabaseUrl}/auth/v1/logout`, {
+    const response = await fetchWithTimeout(`${config.supabaseUrl}/auth/v1/logout`, {
       method: 'POST',
       headers: {
         apikey: config.publishableKey,

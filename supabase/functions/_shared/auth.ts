@@ -1,4 +1,4 @@
-import { json, requiredEnv } from './http.ts';
+import { fetchWithTimeout, json, requiredEnv } from './http.ts';
 
 export interface AuthenticatedAppUser {
   id: string;
@@ -17,7 +17,7 @@ export async function resolveAppUser(
 
   const supabaseUrl = requiredEnv('SUPABASE_URL').replace(/\/$/, '');
   const serviceRoleKey = requiredEnv('SUPABASE_SERVICE_ROLE_KEY');
-  const authUserResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+  const authUserResponse = await fetchWithTimeout(`${supabaseUrl}/auth/v1/user`, {
     headers: { apikey: serviceRoleKey, authorization },
   });
   if (!authUserResponse.ok) return json({ error: 'invalid_session' }, { status: 401, headers });
@@ -35,7 +35,7 @@ export async function resolveAppUser(
   profileUrl.searchParams.set('auth_issuer', `eq.${supabaseUrl}/auth/v1`);
   profileUrl.searchParams.set('auth_subject', `eq.${authUser.id}`);
   profileUrl.searchParams.set('limit', '1');
-  const profileResponse = await fetch(profileUrl, {
+  const profileResponse = await fetchWithTimeout(profileUrl, {
     headers: {
       apikey: serviceRoleKey,
       authorization: `Bearer ${serviceRoleKey}`,
@@ -56,7 +56,7 @@ export async function resolveAppUser(
     if (!authUser.email || !authUser.email_confirmed_at) {
       return json({ error: 'email_confirmation_required' }, { status: 403, headers });
     }
-    const provisionResponse = await fetch(
+    const provisionResponse = await fetchWithTimeout(
       `${supabaseUrl}/rest/v1/rpc/provision_confirmed_user`,
       {
         method: 'POST',

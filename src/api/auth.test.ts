@@ -88,6 +88,40 @@ describe('production auth', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: 'test@example.com' });
   });
 
+  it('limits repeated email actions in one browser session', async () => {
+    vi.stubEnv('BASE_URL', './');
+    vi.stubGlobal('window', { location: new URL('https://mithx1.github.io/teacher/#/production') });
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { requestPasswordRecovery } = await import('./auth');
+
+    await requestPasswordRecovery('test@example.com');
+    await expect(requestPasswordRecovery('test@example.com')).rejects.toThrow('before sending another email');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts signup towards the confirmation resend cooldown', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubEnv('BASE_URL', './');
+      vi.stubGlobal('window', { location: new URL('https://mithx1.github.io/teacher/#/production') });
+      const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('', { status: 200 })));
+      vi.stubGlobal('fetch', fetchMock);
+      const { signUp, resendConfirmation } = await import('./auth');
+
+      await signUp('Teacher', 'test@example.com', 'password');
+      await expect(resendConfirmation('TEST@example.com')).rejects.toThrow('before sending another email');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      await resendConfirmation('test@example.com');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stores recovery tokens in session storage and removes them from the URL', async () => {
     const replaceState = vi.fn();
     vi.stubGlobal('window', {

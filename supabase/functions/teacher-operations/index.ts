@@ -1,5 +1,5 @@
 import { resolveAppUser, serviceRequest } from '../_shared/auth.ts';
-import { json, readJsonBody, responseContext } from '../_shared/http.ts';
+import { fetchWithTimeout, json, readJsonBody, responseContext } from '../_shared/http.ts';
 import {
   isTeacherOperationInput,
   isUuid,
@@ -10,7 +10,7 @@ type RpcResult = { response: Response; payload?: unknown };
 
 const rpc = async (name: string, body: Record<string, unknown>): Promise<RpcResult> => {
   const service = serviceRequest();
-  const response = await fetch(`${service.supabaseUrl}/rest/v1/rpc/${name}`, {
+  const response = await fetchWithTimeout(`${service.supabaseUrl}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: service.headers,
     body: JSON.stringify(body),

@@ -1,5 +1,5 @@
 import { resolveAppUser, serviceRequest } from '../_shared/auth.ts';
-import { json, readJsonBody, responseContext } from '../_shared/http.ts';
+import { fetchWithTimeout, json, readJsonBody, responseContext } from '../_shared/http.ts';
 import { isSaveScoreInput } from '../_shared/save_score_input.ts';
 
 Deno.serve(async (request) => {
@@ -25,7 +25,7 @@ Deno.serve(async (request) => {
     }
 
     const service = serviceRequest();
-    const response = await fetch(`${service.supabaseUrl}/rest/v1/rpc/save_score`, {
+    const response = await fetchWithTimeout(`${service.supabaseUrl}/rest/v1/rpc/save_score`, {
       method: 'POST',
       headers: service.headers,
       body: JSON.stringify({

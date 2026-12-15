@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createProductionAssessment, loadProductionProfile, teacherWorkspaceToState } from './production';
+import {
+  createProductionAssessment,
+  loadProductionProfile,
+  loadTeacherWorkspace,
+  teacherWorkspaceToState,
+} from './production';
 
 beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
@@ -7,6 +12,103 @@ beforeEach(() => {
 });
 
 describe('production errors', () => {
+  const session = {
+    accessToken: 'access',
+    refreshToken: 'refresh',
+    expiresAt: Date.now() + 3_600_000,
+  };
+  const assessmentInput = {
+    operationId: 'operation',
+    classId: 'class',
+    periodId: 'period',
+    title: 'Quiz',
+    categoryId: 'ww',
+    maxPoints: 20,
+  };
+
+  it('coalesces concurrent duplicate reads', async () => {
+    const response = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: 'user-1',
+      displayName: 'Teacher',
+      email: 'teacher@example.com',
+    }), { status: 200 }));
+    vi.stubGlobal('fetch', response);
+    const session = {
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: Date.now() + 3_600_000,
+    };
+
+    await Promise.all([loadProductionProfile(session), loadProductionProfile(session)]);
+
+    expect(response).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains temporary rate limits without retrying', async () => {
+    const response = vi.fn().mockResolvedValue(new Response('', {
+      status: 429,
+      headers: { 'retry-after': '30' },
+    }));
+    vi.stubGlobal('fetch', response);
+
+    await expect(loadProductionProfile({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: Date.now() + 3_600_000,
+    })).rejects.toThrow('Try again in 30 seconds');
+    expect(response).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a new workspace read after a write even if an earlier read is pending', async () => {
+    let finishFirst!: (response: Response) => void;
+    const firstResponse = new Promise<Response>((resolve) => { finishFirst = resolve; });
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(firstResponse)
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"name":"new"}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const first = loadTeacherWorkspace(session, 'workspace');
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await createProductionAssessment(session, assessmentInput);
+    const second = await loadTeacherWorkspace(session, 'workspace');
+    finishFirst(new Response('{"name":"old"}', { status: 200 }));
+
+    expect(second.name).toBe('new');
+    expect((await first).name).toBe('old');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(['network', 'server'])(
+    'warns that a write may have succeeded after a %s failure',
+    async (failure) => {
+      const fetchMock = failure === 'network'
+        ? vi.fn().mockRejectedValue(new Error('Connection lost'))
+        : vi.fn().mockResolvedValue(new Response('{"error":"internal_error"}', { status: 500 }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(createProductionAssessment(session, assessmentInput))
+        .rejects.toThrow('refresh and check before trying again');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('warns of an unknown write outcome when the request times out', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        })));
+      const request = createProductionAssessment(session, assessmentInput);
+      const assertion = expect(request).rejects.toThrow('refresh and check before trying again');
+      await vi.advanceTimersByTimeAsync(15_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('explains when an email belongs to an unlinked roster entry', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ error: 'account_invite_required' }),

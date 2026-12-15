@@ -1,5 +1,5 @@
 import { resolveAppUser, serviceRequest } from '../_shared/auth.ts';
-import { json, responseContext } from '../_shared/http.ts';
+import { fetchWithTimeout, json, responseContext } from '../_shared/http.ts';
 
 Deno.serve(async (request) => {
   const { headers, forbiddenOrigin } = responseContext(request);
@@ -17,7 +17,7 @@ Deno.serve(async (request) => {
     if (user instanceof Response) return user;
 
     const service = serviceRequest();
-    const response = await fetch(`${service.supabaseUrl}/rest/v1/rpc/get_teacher_workspaces`, {
+    const response = await fetchWithTimeout(`${service.supabaseUrl}/rest/v1/rpc/get_teacher_workspaces`, {
       method: 'POST',
       headers: service.headers,
       body: JSON.stringify({ actor_user_id: user.id }),

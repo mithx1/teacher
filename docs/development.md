@@ -186,6 +186,41 @@ The hosted Supabase Auth project must also have:
 - a configured production SMTP sender;
 - rate limits and signup settings reviewed in the Supabase dashboard.
 
+### Free-tier guardrails
+
+Check the hosted usage page before a pilot and after any load test. The current
+Free plan includes 500 MB of database storage, 5 GB of uncached egress, 50,000
+monthly active users, 500,000 Edge Function invocations and 200 concurrent
+Realtime connections. Free projects pause after one week of inactivity and do
+not include automatic backups. Recheck these values at
+<https://supabase.com/pricing> before a production pilot.
+
+The 60-connection value shown by Supabase is the Micro instance's direct
+Postgres ceiling. A peak of 14/60 is 23% and is not itself an immediate problem.
+The application's Edge Functions call Supabase Auth and PostgREST over HTTP
+rather than holding direct database clients; those platform services still use
+database connections. Auth currently receives an allocation of 10 connections,
+which is not reserved and is returned after its short idle period.
+Connection-management tuning requires a paid plan.
+
+Application guards now bound browser requests including their response bodies to
+15 seconds, stop Edge Function service calls after 10 seconds, coalesce duplicate
+concurrent profile and workspace-list reads, do not automatically retry
+rate-limited requests, and apply a one-minute browser cooldown to duplicate
+signup, confirmation and recovery emails. Workspace data reloads are never
+coalesced: a reload after a write must start a fresh read. Supabase remains the
+authoritative Auth rate limiter. Realtime is disabled in local development;
+verify the hosted project's settings separately.
+
+A timed-out or disconnected write may still finish in the database even after
+the browser or Edge Function stops waiting. The app warns that its outcome is
+unknown; wait, refresh, and check the result before retrying. A refresh alone
+cannot guarantee that a still-running write has finished.
+
+Review Auth Attack Protection before real users. Captcha is currently disabled
+and requires a provider plus frontend integration. Leaked-password protection
+and several session controls require a paid plan.
+
 The GitHub repository also needs Actions variables named
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Use the hosted
 project's public values. After these values, the migration, and the functions
