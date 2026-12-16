@@ -107,7 +107,7 @@ export function reducer(state: DemoState, action: Action): DemoState {
             // ADR-006: changes after release are marked "Updated" for the student.
             updatedAfterReleaseAt: action.serverState
               ? action.serverState.updatedAfterReleaseAt
-              : assessment.releasedAt ? t : (prev?.updatedAfterReleaseAt ?? null),
+              : assessment.releasedAt && prev ? t : (prev?.updatedAfterReleaseAt ?? null),
           },
         },
       };

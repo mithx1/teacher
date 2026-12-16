@@ -28,6 +28,23 @@ describe('demo store', () => {
     expect(changed.scores['m-seat1:s1'].updatedAfterReleaseAt).not.toBeNull();
   });
 
+  it('does not mark the first score as updated after manual release', () => {
+    const state = createDemoState();
+    state.assessments.find((assessment) => assessment.id === 'm-seat1')!.releasedAt =
+      '2026-12-15T08:00:00.000Z';
+    delete state.scores['m-seat1:s1'];
+
+    const next = reducer(state, {
+      type: 'setScore',
+      assessmentId: 'm-seat1',
+      studentId: 's1',
+      points: 9,
+      comment: 'Initial score',
+    });
+
+    expect(next.scores['m-seat1:s1'].updatedAfterReleaseAt).toBeNull();
+  });
+
   it('uses server state when a stale tab saves a score', () => {
     const state = createDemoState();
     const next = reducer(state, {
