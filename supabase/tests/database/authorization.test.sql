@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(15);
 
 insert into app_users (id, email, display_name)
 values
@@ -94,6 +94,16 @@ select throws_ok(
 
 select lives_ok(
   $$
+    select release_teacher_assessment(
+      '00000000-0000-0000-0000-000000000101',
+      '00000000-0000-0000-0000-000000000801'
+    )
+  $$,
+  'the assessment can be released before the first score'
+);
+
+select lives_ok(
+  $$
     select save_score(
       '00000000-0000-0000-0000-000000000101',
       '00000000-0000-0000-0000-000000000801',
@@ -112,10 +122,42 @@ select is(
   'score decimals are preserved'
 );
 
+select ok(
+  (
+    select updated_after_release_at is null
+    from scores
+    where assessment_id = '00000000-0000-0000-0000-000000000801'
+  ),
+  'the first score after manual release is not marked updated'
+);
+
 select is(
   (select count(*)::int from score_audit_events where assessment_id = '00000000-0000-0000-0000-000000000801'),
   1,
   'a score creates one audit event'
+);
+
+select lives_ok(
+  $$
+    select save_score(
+      '00000000-0000-0000-0000-000000000101',
+      '00000000-0000-0000-0000-000000000801',
+      '00000000-0000-0000-0000-000000000102',
+      17,
+      'Corrected score',
+      'Correction'
+    )
+  $$,
+  'the class teacher can correct a released score'
+);
+
+select ok(
+  (
+    select updated_after_release_at is not null
+    from scores
+    where assessment_id = '00000000-0000-0000-0000-000000000801'
+  ),
+  'a correction after manual release is marked updated'
 );
 
 select throws_ok(
@@ -152,7 +194,7 @@ select throws_ok(
 
 select is(
   (select points::text from scores where assessment_id = '00000000-0000-0000-0000-000000000801'),
-  '18.5555',
+  '17',
   'the score remains unchanged after the failed audit insert'
 );
 
