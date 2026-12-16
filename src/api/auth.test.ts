@@ -52,6 +52,25 @@ describe('production auth', () => {
     expect(requestUrl.searchParams.get('redirect_to')).toBe('https://mithx1.github.io/teacher/');
   });
 
+  it('signs in immediately when signup returns a session', async () => {
+    vi.stubEnv('BASE_URL', './');
+    vi.stubGlobal('window', {
+      location: new URL('https://mithx1.github.io/teacher/#/production'),
+      dispatchEvent: vi.fn(),
+    });
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({
+      access_token: 'access', refresh_token: 'refresh', expires_in: 3600,
+    }), { status: 200 })));
+    const { signUp, loadAuthSession, resendConfirmation } = await import('./auth');
+
+    const session = await signUp('Teacher', 'test@example.com', 'password');
+
+    expect(session?.accessToken).toBe('access');
+    expect(loadAuthSession()?.refreshToken).toBe('refresh');
+    // No confirmation email was sent, so no resend cooldown applies.
+    await expect(resendConfirmation('test@example.com')).resolves.toBeUndefined();
+  });
+
   it('resends signup confirmation to the entered email', async () => {
     vi.stubEnv('BASE_URL', './');
     vi.stubGlobal('window', { location: new URL('https://mithx1.github.io/teacher/#/production') });

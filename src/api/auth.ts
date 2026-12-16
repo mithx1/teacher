@@ -106,12 +106,16 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
     body: JSON.stringify({ email, password }),
   });
   if (!response.ok) throw new Error('Sign-in failed. Check your email and password.');
+  return storeSession(await response.json() as TokenResponse);
+}
 
-  const result = await response.json() as {
-    access_token?: string;
-    refresh_token?: string;
-    expires_in?: number;
-  };
+interface TokenResponse {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+}
+
+function storeSession(result: TokenResponse): AuthSession {
   if (
     !result.access_token ||
     !result.refresh_token ||
@@ -133,7 +137,7 @@ export async function signUp(
   displayName: string,
   email: string,
   password: string,
-): Promise<void> {
+): Promise<AuthSession | null> {
   if (displayName.trim().length === 0 || displayName.length > 100) {
     throw new Error('Enter a name of at most 100 characters.');
   }
@@ -157,7 +161,11 @@ export async function signUp(
     }),
   });
   if (!response.ok) throw new Error('Sign-up failed. Use a different email or check the password.');
+  const result = await response.json().catch(() => ({})) as TokenResponse;
+  // With email confirmation disabled (ADR-019), Supabase returns a session immediately.
+  if (result.access_token) return storeSession(result);
   recordEmailAction('confirmation', email);
+  return null;
 }
 
 export async function resendConfirmation(email: string): Promise<void> {

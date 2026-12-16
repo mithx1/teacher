@@ -77,7 +77,14 @@ export function ProductionPage() {
           setSession(await signIn(email, password));
           navigate('/teacher', { replace: true });
         }}
-        onSignUp={signUp}
+        onSignUp={async (displayName, email, password) => {
+          setError('');
+          const created = await signUp(displayName, email, password);
+          if (!created) return false;
+          setSession(created);
+          navigate('/teacher', { replace: true });
+          return true;
+        }}
       />
     );
   }
@@ -138,7 +145,8 @@ function SignInForm({
   error: string;
   onRecover: (email: string) => Promise<void>;
   onSignIn: (email: string, password: string) => Promise<void>;
-  onSignUp: (displayName: string, email: string, password: string) => Promise<void>;
+  /** Resolves true when the account was signed in immediately (no confirmation email). */
+  onSignUp: (displayName: string, email: string, password: string) => Promise<boolean>;
 }) {
   const [searchParams] = useSearchParams();
   const [register, setRegister] = useState(false);
@@ -169,7 +177,7 @@ function SignInForm({
         await onRecover(email);
         setMessage('If an account exists for that email, a reset link has been sent. Check your inbox and spam or junk folder.');
       } else if (register) {
-        await onSignUp(displayName, email, password);
+        if (await onSignUp(displayName, email, password)) return;
         setMessage(
           'Account created. Check your inbox and spam or junk folder for the confirmation email, then sign in.',
         );
