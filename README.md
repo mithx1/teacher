@@ -68,8 +68,9 @@ pilot, not a public production gradebook service:
 
 - use test information only, not real student names, grades, attendance, or
   behavior records;
-- a signup may require email confirmation, depending on the hosted Auth
-  configuration;
+- email confirmation is turned off during the synthetic-data pilot
+  ([ADR-019](docs/adr/0019-pilot-signup-without-email-confirmation.md)), so a
+  new account is signed in right away;
 - the hosted Auth Site URL and redirect allow-list must point to the app, as
   described in [the development guide](docs/development.md#run-the-browser-against-supabase);
 - newly confirmed users receive a test application profile and development
@@ -89,8 +90,7 @@ The current flow is:
 
 1. Your friend opens `#/production` and creates a test account with a test
    email address.
-2. She confirms the email if the hosted Auth project requires confirmation,
-   then signs in.
+2. She is signed in immediately (email confirmation is off during the pilot).
 3. The backend provisions an application profile and a development workspace.
 4. She selects **Open my classes** and sees only her authorized workspace.
 5. She creates a class, adds synthetic students, creates an assessment, and

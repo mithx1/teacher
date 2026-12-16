@@ -56,6 +56,8 @@ changes later.
 Email confirmation is disabled only while building the local development slice. It
 must be enabled, together with appropriate redirect URLs and rate limits, before any
 real users are invited.
+[ADR-019](0019-pilot-signup-without-email-confirmation.md) keeps it disabled for the
+synthetic-data pilot until custom SMTP is configured.
 
 ## Rationale
 

@@ -22,3 +22,4 @@ Lightweight MADR-style records. An ADR becomes Accepted only once the decision i
 | [ADR-016](0016-production-database-supabase-postgresql.md) | Production data uses Supabase-hosted PostgreSQL behind an application-owned API | Accepted | 2026-11-30 |
 | [ADR-017](0017-authentication-supabase-auth.md) | Production authentication uses Supabase Auth with an application-owned identity adapter | Accepted | 2026-11-30 |
 | [ADR-018](0018-teacher-password-recovery.md) | Teacher password recovery uses Supabase Auth with an application reset screen | Accepted | 2026-12-15 |
+| [ADR-019](0019-pilot-signup-without-email-confirmation.md) | Synthetic-data pilot sign-up skips email confirmation until custom SMTP is configured | Accepted | 2026-12-16 |
