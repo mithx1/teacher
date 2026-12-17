@@ -2,7 +2,7 @@
 // and the student view never shows draft assessments.
 import { renderToReadableStream, renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './App';
 import { RouteErrorBoundary } from './components/Layout';
 import { StoreProvider } from './data/store';
@@ -101,6 +101,22 @@ describe('routes render', () => {
     expect(html).toContain('Absent');
     expect(html).toContain('Mathematics 9');
     expect(html).toContain('Not marked');
+  });
+
+  it('routes signed-in teachers to the pilot attendance screen, not demo sharing', async () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => JSON.stringify({
+        accessToken: 'test', refreshToken: 'test', expiresAt: Date.now() + 60_000,
+      }),
+    });
+    try {
+      const html = await render('/teacher/classes/math9-rizal/attendance');
+      expect(html).toContain('Teacher pilot.');
+      expect(html).toContain('Loading attendance');
+      expect(html).not.toContain('Earlier-period follow-up');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('student attendance shows only the selected student’s own schedule and status', async () => {

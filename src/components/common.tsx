@@ -29,9 +29,9 @@ export function ClassNav({ classId }: { classId: string }) {
       <NavLink to={base} end>
         Gradebook
       </NavLink>
+      <NavLink to={`${base}/attendance`}>Attendance</NavLink>
       {!productionMode && (
         <>
-          <NavLink to={`${base}/attendance`}>Attendance</NavLink>
           <NavLink to="/teacher/behavior">Behavior referrals</NavLink>
         </>
       )}

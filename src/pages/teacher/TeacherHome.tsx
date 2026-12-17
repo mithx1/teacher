@@ -99,11 +99,9 @@ export function TeacherHome() {
                   }).join(', ')}
                 </p>
               )}
-              {!productionMode && (
-                <Link to={`/teacher/classes/${c.id}/attendance`} className="react-aria-Button">
-                  Take attendance
-                </Link>
-              )}
+              <Link to={`/teacher/classes/${c.id}/attendance`} className="react-aria-Button">
+                Take attendance
+              </Link>
               {drafts > 0 && (
                 <p>
                   <Badge tone="warn">

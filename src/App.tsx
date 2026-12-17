@@ -6,6 +6,7 @@ import { useStore } from './data/store';
 
 const AssessmentPage = lazy(() => import('./pages/teacher/AssessmentPage').then((module) => ({ default: module.AssessmentPage })));
 const AttendancePage = lazy(() => import('./pages/teacher/AttendancePage').then((module) => ({ default: module.AttendancePage })));
+const PilotAttendancePage = lazy(() => import('./pages/teacher/PilotAttendancePage').then((module) => ({ default: module.PilotAttendancePage })));
 const ClassPage = lazy(() => import('./pages/teacher/ClassPage').then((module) => ({ default: module.ClassPage })));
 const RosterPage = lazy(() => import('./pages/teacher/RosterPage').then((module) => ({ default: module.RosterPage })));
 const SchemePage = lazy(() => import('./pages/teacher/SchemePage').then((module) => ({ default: module.SchemePage })));
@@ -27,6 +28,11 @@ function Home() {
 function PrototypeOnly({ children }: { children: ReactNode }) {
   const { productionMode } = useStore();
   return productionMode ? <Navigate to="/teacher" replace /> : children;
+}
+
+function AttendanceRoute() {
+  const { productionMode } = useStore();
+  return productionMode ? <PilotAttendancePage /> : <AttendancePage />;
 }
 
 export function App() {
@@ -52,7 +58,7 @@ export function AppRoutes() {
         <Route path="teacher/classes/:classId" element={<ClassPage />} />
         <Route
           path="teacher/classes/:classId/attendance"
-          element={<PrototypeOnly><AttendancePage /></PrototypeOnly>}
+          element={<AttendanceRoute />}
         />
         <Route path="teacher/classes/:classId/assessments/:assessmentId" element={<AssessmentPage />} />
         <Route path="teacher/classes/:classId/roster" element={<RosterPage />} />

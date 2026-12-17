@@ -79,9 +79,10 @@ async function request<T>(
   session: AuthSession,
   path: string,
   init: RequestInit = {},
+  readOnly = false,
 ): Promise<T> {
   const refreshed = await refreshAuthSession(session);
-  const isWrite = (init.method ?? 'GET').toUpperCase() !== 'GET';
+  const isWrite = !readOnly && (init.method ?? 'GET').toUpperCase() !== 'GET';
   const perform = async () => {
     const url = endpoint(path);
     let response: Response;
@@ -113,6 +114,21 @@ async function request<T>(
       if (error?.error === 'operation_target_mismatch') {
         throw new Error('This request was already used for a different workspace, class, or period. Refresh the page and check for the earlier change before trying again.');
       }
+      if (error?.error === 'attendance_locked') {
+        throw new Error('This schedule or room cannot be changed after attendance has been recorded.');
+      }
+      if (error?.error === 'attendance_room_required') {
+        throw new Error('Set a room before recording attendance.');
+      }
+      if (error?.error === 'attendance_date_outside_term') {
+        throw new Error('Attendance can only be recorded during the class term.');
+      }
+      if (error?.error === 'attendance_schedule_missing') {
+        throw new Error('This period was removed. Refresh the page before editing the schedule.');
+      }
+      if (error?.error === 'attendance_schedule_duplicate') {
+        throw new Error('A period already starts at that time on this day.');
+      }
       throw new Error(error?.error ?? `Request failed with status ${response.status}.`);
     }
     try {
@@ -123,7 +139,7 @@ async function request<T>(
     }
   };
 
-  if (isWrite || path.startsWith('teacher-operations?')) return perform();
+  if (isWrite || readOnly || path.startsWith('teacher-operations?')) return perform();
 
   const requestKey = `${refreshed.accessToken}:${path}`;
   const existing = inFlightReads.get(requestKey);
@@ -230,6 +246,61 @@ const productionTeacherAction = <T>(
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ action, ...input }),
 });
+
+export interface PilotAttendance {
+  room: string;
+  roomLocked: boolean;
+  termStart: string;
+  termEnd: string;
+  schedules: Array<{
+    id: string;
+    weekday: number;
+    startTime: string;
+    endTime: string;
+    locked: boolean;
+  }>;
+  records: Array<{
+    scheduleId: string;
+    studentId: string;
+    status: 'present' | 'tardy' | 'absent' | null;
+    markedByTeacherId: string;
+    updatedAt: string;
+  }>;
+}
+
+export const loadPilotAttendance = (session: AuthSession, classId: string, date: string) =>
+  request<PilotAttendance>(session, 'teacher-operations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'loadAttendance', classId, date }),
+  }, true);
+
+export const setPilotRoom = (session: AuthSession, classId: string, room: string) =>
+  productionTeacherAction<object>(session, 'setAttendanceRoom', { classId, room });
+
+export const savePilotSchedule = (
+  session: AuthSession,
+  classId: string,
+  schedule: { scheduleId: string; editing: boolean; weekday: number; startTime: string; endTime: string },
+) => productionTeacherAction<object>(session, 'saveAttendanceSchedule', { classId, ...schedule });
+
+export const deletePilotSchedule = (session: AuthSession, classId: string, scheduleId: string) =>
+  productionTeacherAction<object>(session, 'deleteAttendanceSchedule', { classId, scheduleId });
+
+export const markPilotAttendance = (
+  session: AuthSession,
+  input: { classId: string; scheduleId: string; date: string; studentId: string; status: 'present' | 'tardy' | 'absent' },
+) => productionTeacherAction<object>(session, 'markAttendance', input);
+
+export const markPilotUnmarkedPresent = (
+  session: AuthSession,
+  input: { classId: string; scheduleId: string; date: string },
+) => productionTeacherAction<{ count: number }>(session, 'markUnmarkedPresent', input);
+
+export const clearPilotAttendance = (
+  session: AuthSession,
+  input: { classId: string; scheduleId: string; date: string; studentId: string },
+) => productionTeacherAction<object>(session, 'clearAttendance', input);
 
 export function teacherWorkspaceToState(workspace: TeacherWorkspace): DemoState {
   const students = new Map<string, DemoState['students'][number]>();

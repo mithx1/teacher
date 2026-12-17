@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createProductionAssessment,
+  loadPilotAttendance,
   loadProductionProfile,
   loadTeacherWorkspace,
+  markPilotAttendance,
   teacherWorkspaceToState,
 } from './production';
 
@@ -140,6 +142,26 @@ describe('production errors', () => {
       categoryId: 'ww',
       maxPoints: 20,
     })).rejects.toThrow('Refresh the page and check for the earlier change');
+  });
+
+  it('sends date-scoped attendance reads without reporting them as uncertain writes', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('Connection lost'));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(loadPilotAttendance(session, 'class', '2026-11-30')).rejects.toThrow('Connection lost');
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      action: 'loadAttendance', classId: 'class', date: '2026-11-30',
+    });
+  });
+
+  it('reports server-enforced attendance locks', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ error: 'attendance_locked' }), { status: 409 },
+    )));
+    await expect(markPilotAttendance(session, {
+      classId: 'class', scheduleId: 'schedule', date: '2026-11-30',
+      studentId: 'student', status: 'absent',
+    })).rejects.toThrow('cannot be changed after attendance has been recorded');
   });
 });
 

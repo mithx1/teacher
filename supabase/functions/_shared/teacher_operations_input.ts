@@ -37,6 +37,51 @@ export type TeacherOperationInput =
     action: 'setAutoRelease';
     classId: string;
     autoRelease: boolean;
+  }
+  | {
+    action: 'loadAttendance';
+    classId: string;
+    date: string;
+  }
+  | {
+    action: 'setAttendanceRoom';
+    classId: string;
+    room: string;
+  }
+  | {
+    action: 'saveAttendanceSchedule';
+    classId: string;
+    scheduleId: string;
+    editing: boolean;
+    weekday: number;
+    startTime: string;
+    endTime: string;
+  }
+  | {
+    action: 'deleteAttendanceSchedule';
+    classId: string;
+    scheduleId: string;
+  }
+  | {
+    action: 'markAttendance';
+    classId: string;
+    scheduleId: string;
+    date: string;
+    studentId: string;
+    status: 'present' | 'tardy' | 'absent';
+  }
+  | {
+    action: 'markUnmarkedPresent';
+    classId: string;
+    scheduleId: string;
+    date: string;
+  }
+  | {
+    action: 'clearAttendance';
+    classId: string;
+    scheduleId: string;
+    date: string;
+    studentId: string;
   };
 
 export const isUuid = (value: unknown): value is string =>
@@ -45,6 +90,15 @@ export const isUuid = (value: unknown): value is string =>
 
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+
+const isDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
+const isTime = (value: unknown): value is string =>
+  typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 const isStudent = (value: unknown): value is SyntheticStudentInput => {
   if (!value || typeof value !== 'object') return false;
@@ -102,6 +156,27 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
       return isUuid(input.assessmentId);
     case 'setAutoRelease':
       return isUuid(input.classId) && typeof input.autoRelease === 'boolean';
+    case 'loadAttendance':
+      return isUuid(input.classId) && isDate(input.date);
+    case 'setAttendanceRoom':
+      return isUuid(input.classId) && isText(input.room, 120);
+    case 'saveAttendanceSchedule':
+      return isUuid(input.classId) && isUuid(input.scheduleId) &&
+        typeof input.editing === 'boolean' &&
+        Number.isInteger(input.weekday) && typeof input.weekday === 'number' &&
+        input.weekday >= 0 && input.weekday <= 6 &&
+        isTime(input.startTime) && isTime(input.endTime) && input.startTime < input.endTime;
+    case 'deleteAttendanceSchedule':
+      return isUuid(input.classId) && isUuid(input.scheduleId);
+    case 'markAttendance':
+      return isUuid(input.classId) && isUuid(input.scheduleId) && isDate(input.date) &&
+        isUuid(input.studentId) && typeof input.status === 'string' &&
+        ['present', 'tardy', 'absent'].includes(input.status);
+    case 'markUnmarkedPresent':
+      return isUuid(input.classId) && isUuid(input.scheduleId) && isDate(input.date);
+    case 'clearAttendance':
+      return isUuid(input.classId) && isUuid(input.scheduleId) && isDate(input.date) &&
+        isUuid(input.studentId);
     default:
       return false;
   }

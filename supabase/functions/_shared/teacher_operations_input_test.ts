@@ -101,3 +101,30 @@ Deno.test('rejects malformed and unbounded fields', () => {
     'expected finite score validation',
   );
 });
+
+Deno.test('validates attendance operations and period boundaries', () => {
+  const schedule = {
+    action: 'saveAttendanceSchedule', classId, scheduleId: periodId,
+    editing: false, weekday: 1, startTime: '08:00', endTime: '09:00',
+  };
+  assert(isTeacherOperationInput(schedule), 'expected valid schedule');
+  assert(!isTeacherOperationInput({ ...schedule, endTime: '08:00' }), 'expected end after start');
+  assert(!isTeacherOperationInput({ ...schedule, weekday: 7 }), 'expected valid weekday');
+  assert(!isTeacherOperationInput({ ...schedule, startTime: '24:00' }), 'expected valid time');
+  assert(!isTeacherOperationInput({ ...schedule, editing: undefined }), 'expected edit intent');
+  const mark = {
+    action: 'markAttendance', classId, scheduleId: periodId,
+    date: '2026-11-30', studentId: operationId, status: 'absent',
+  };
+  assert(isTeacherOperationInput(mark), 'expected valid attendance');
+  assert(!isTeacherOperationInput({ ...mark, date: '2026-02-30' }), 'expected real date');
+  assert(!isTeacherOperationInput({ ...mark, status: 'unmarked' }), 'expected valid status');
+  assert(!isTeacherOperationInput({ ...mark, studentId: 'other' }), 'expected student UUID');
+  assert(isTeacherOperationInput({ ...mark, action: 'clearAttendance' }), 'expected valid clear');
+  assert(!isTeacherOperationInput({ ...mark, action: 'clearAttendance', studentId: 'other' }), 'expected valid clear target');
+  assert(
+    isTeacherOperationInput({ action: 'markUnmarkedPresent', classId, scheduleId: periodId, date: '2026-11-30' }),
+    'expected valid bulk attendance',
+  );
+  assert(!isTeacherOperationInput({ action: 'setAttendanceRoom', classId, room: ' ' }), 'expected nonblank room');
+});

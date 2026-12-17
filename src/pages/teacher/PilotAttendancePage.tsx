@@ -1,0 +1,241 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router';
+import {
+  clearPilotAttendance,
+  deletePilotSchedule,
+  loadPilotAttendance,
+  markPilotAttendance,
+  markPilotUnmarkedPresent,
+  savePilotSchedule,
+  setPilotRoom,
+  type PilotAttendance,
+} from '../../api/production';
+import { ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
+import { classStudents, fullName, getTeacherClass } from '../../data/selectors';
+import { useStore } from '../../data/store';
+import type { AttendanceStatus } from '../../data/types';
+import { NotFound } from '../NotFound';
+
+const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const labels: Record<AttendanceStatus, string> = { present: 'Present', tardy: 'Tardy', absent: 'Absent' };
+const localDate = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+const message = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
+
+export function PilotAttendancePage() {
+  const { classId = '' } = useParams();
+  const { state, productionSession } = useStore();
+  const cls = getTeacherClass(state, classId);
+  const [date, setDate] = useState(localDate);
+  const [data, setData] = useState<PilotAttendance | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [room, setRoom] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const [editingId, setEditingId] = useState('');
+  const [weekday, setWeekday] = useState('1');
+  const [startTime, setStartTime] = useState('08:00');
+  const [endTime, setEndTime] = useState('09:00');
+  usePageTitle(cls ? `Attendance · ${cls.subject} – ${cls.section}` : 'Attendance');
+
+  useEffect(() => {
+    let active = true;
+    if (!productionSession || !classId || !date) {
+      setData(null);
+      setLoading(false);
+      return () => { active = false; };
+    }
+    setLoading(true);
+    setError('');
+    void loadPilotAttendance(productionSession, classId, date).then((result) => {
+      if (!active) return;
+      setData(result);
+      setRoom(result.room);
+    }).catch((caught: unknown) => {
+      if (active) {
+        setData(null);
+        setError(message(caught));
+      }
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [productionSession, classId, date]);
+
+  if (!cls) return <NotFound />;
+  const students = classStudents(state, cls);
+  const matching = data?.schedules.filter((item) => item.weekday === new Date(`${date}T12:00:00`).getDay()) ?? [];
+  const selected = matching.find((item) => item.id === selectedId) ?? matching[0];
+  const inTerm = Boolean(data && date >= data.termStart && date <= data.termEnd);
+  const perform = async (operation: () => Promise<unknown>, success: string) => {
+    if (!productionSession || busy) return;
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      await operation();
+      try {
+        const refreshed = await loadPilotAttendance(productionSession, classId, date);
+        setData(refreshed);
+        setRoom(refreshed.room);
+        setStatus(success);
+      } catch {
+        setData(null);
+        setError('The change was saved, but attendance could not be reloaded. Refresh the page to check it.');
+      }
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const resetSchedule = () => {
+    setEditingId('');
+    setWeekday('1');
+    setStartTime('08:00');
+    setEndTime('09:00');
+  };
+
+  return (
+    <>
+      <PageHeading sub={`${cls.schoolYear} · ${students.length} students`}>
+        Attendance · {cls.subject} – {cls.section}
+      </PageHeading>
+      <ClassNav classId={cls.id} />
+      <p className="note">Synthetic data only. Attendance is visible only for your own classes.</p>
+      <Status message={status} />
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <label className="field-inline">School date
+        <input type="date" required value={date} onChange={(event) => setDate(event.target.value)} disabled={busy} />
+      </label>
+      {!date && <p>Select a school date to load attendance.</p>}
+      {loading && <p role="status">Loading attendance…</p>}
+      {data && productionSession && !loading && (
+        <>
+          <section aria-labelledby="room-heading">
+            <h2 id="room-heading">Class room</h2>
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              void perform(() => setPilotRoom(productionSession, classId, room), 'Room saved.');
+            }}>
+              <label className="field-inline">
+                Room
+                <input required maxLength={120} value={room} onChange={(event) => setRoom(event.target.value)} disabled={busy || data.roomLocked} />
+                <button className="react-aria-Button" disabled={busy || data.roomLocked}>Save room</button>
+              </label>
+            </form>
+            {data.roomLocked && <p className="muted">The room is locked because attendance has been recorded.</p>}
+          </section>
+
+          <section aria-labelledby="schedule-heading">
+            <h2 id="schedule-heading">Recurring schedule</h2>
+            <p className="muted">Periods with recorded attendance cannot be changed or removed.</p>
+            {data.schedules.length === 0 ? <p>No periods scheduled yet.</p> : (
+              <ul>
+                {data.schedules.map((item) => (
+                  <li key={item.id}>
+                    {days[item.weekday]} {item.startTime}–{item.endTime}{' '}
+                    {item.locked ? ' (locked)' : (
+                      <>
+                        <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
+                          setEditingId(item.id);
+                          setWeekday(String(item.weekday));
+                          setStartTime(item.startTime);
+                          setEndTime(item.endTime);
+                        }}>Edit</button>{' '}
+                        <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
+                          void perform(async () => {
+                            await deletePilotSchedule(productionSession, classId, item.id);
+                            if (editingId === item.id) resetSchedule();
+                          }, 'Period removed.');
+                        }}>Remove</button>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (endTime <= startTime) {
+                setError('End time must be after start time.');
+                return;
+              }
+              const scheduleId = editingId || crypto.randomUUID();
+              void perform(async () => {
+                await savePilotSchedule(productionSession, classId, { scheduleId, editing: Boolean(editingId), weekday: Number(weekday), startTime, endTime });
+                resetSchedule();
+              }, 'Period saved.');
+            }}>
+              <h3>{editingId ? 'Edit period' : 'Add period'}</h3>
+              <label className="field-inline">Day
+                <select value={weekday} onChange={(event) => setWeekday(event.target.value)} disabled={busy}>
+                  {days.map((day, index) => <option key={day} value={index}>{day}</option>)}
+                </select>
+              </label>
+              <label className="field-inline">Start <input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)} disabled={busy} /></label>
+              <label className="field-inline">End <input type="time" required value={endTime} onChange={(event) => setEndTime(event.target.value)} disabled={busy} /></label>
+              <button className="react-aria-Button" disabled={busy}>{editingId ? 'Save period' : 'Add period'}</button>{' '}
+              {editingId && <button className="react-aria-Button" type="button" onClick={resetSchedule} disabled={busy}>Cancel</button>}
+            </form>
+          </section>
+
+          <section aria-labelledby="roll-heading">
+            <h2 id="roll-heading">Period roll call</h2>
+            {!inTerm && <p className="warning">Attendance can only be recorded during the class term ({data.termStart} to {data.termEnd}).</p>}
+            {matching.length === 0 ? <p>No period is scheduled on this date.</p> : (
+              <>
+                <label className="field-inline">Class period
+                  <select value={selected?.id ?? ''} onChange={(event) => setSelectedId(event.target.value)} disabled={busy}>
+                    {matching.map((item) => <option key={item.id} value={item.id}>{item.startTime}–{item.endTime}</option>)}
+                  </select>
+                </label>
+                <p>Expected location: {data.room || 'Set a room first'} · {cls.subject}</p>
+                <button className="react-aria-Button" type="button" disabled={busy || !inTerm || !data.room || students.length === 0} onClick={() => {
+                  if (selected) void perform(() => markPilotUnmarkedPresent(productionSession, { classId, scheduleId: selected.id, date }), 'Unmarked students marked present.');
+                }}>Mark unmarked present</button>
+                <div className="table-scroll" role="region" aria-labelledby="roll-heading" tabIndex={0}>
+                  <table className="attendance-table">
+                    <thead><tr><th scope="col">Student</th><th scope="col">Attendance</th><th scope="col">Last updated</th></tr></thead>
+                    <tbody>{students.map((student) => {
+                      const record = data.records.find((item) => item.scheduleId === selected?.id && item.studentId === student.id);
+                      return <tr key={student.id}>
+                        <th scope="row">{student.lastName}, {student.firstName}</th>
+                        <td>
+                          <fieldset disabled={busy || !inTerm || !data.room}>
+                            <legend className="sr-only">Attendance for {fullName(student)}</legend>
+                            {(['present', 'tardy', 'absent'] as const).map((value) => (
+                              <label key={value}>
+                                <input type="radio" name={`attendance-${student.id}`} checked={record?.status === value} onChange={() => {
+                                  if (selected) void perform(() => markPilotAttendance(productionSession, { classId, scheduleId: selected.id, date, studentId: student.id, status: value }), 'Attendance saved.');
+                                }} /> {labels[value]}{' '}
+                              </label>
+                            ))}
+                          </fieldset>
+                          {!record?.status && <span>Not marked</span>}
+                          {record?.status && (
+                            <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
+                              if (selected) void perform(() => clearPilotAttendance(productionSession, {
+                                classId, scheduleId: selected.id, date, studentId: student.id,
+                              }), 'Attendance cleared.');
+                            }}>Clear attendance for {fullName(student)}</button>
+                          )}
+                        </td>
+                        <td>{record ? new Date(record.updatedAt).toLocaleString() : '—'}</td>
+                      </tr>;
+                    })}</tbody>
+                  </table>
+                </div>
+                {students.length === 0 && <p>No students yet. Add them from the Roster tab.</p>}
+              </>
+            )}
+          </section>
+        </>
+      )}
+    </>
+  );
+}

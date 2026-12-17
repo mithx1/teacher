@@ -47,6 +47,7 @@ Development tools:
 | TypeScript | 7.0.2 | Static type checking |
 | Vite | 8.3.8 | Development server and production build |
 | Vitest | 5.1.1 | Frontend and domain tests |
+| Happy DOM | 21.0.4 | Interactive frontend tests |
 | Deno 2 | CI-managed | Edge Function tests and type checking |
 | Supabase CLI 3.6.0 | Development dependency | Local database and database tests |
 
@@ -104,8 +105,9 @@ Important limits:
 - Roster import does not currently send an invitation email.
 - The unsigned **View as Student** switch is only a simulation. Signed-in
   students and roster invitations are not enabled.
-- Attendance and behavior-referral production tables are not populated by the
-  pilot.
+- The pilot saves scheduled attendance for the teacher's own classes. It does
+  not share attendance between teachers or provide a student attendance view.
+- Behavior-referral records are not populated by the pilot.
 - Sign-out restores the unsigned browser demo without copying pilot records to
   `localStorage`.
 
@@ -127,9 +129,15 @@ but it is not approved for real classes or student logins.
    - View the student schedule and attendance.
 3. **Corrections:** update a released score as the teacher, then return to the
    student view. The score is marked **Updated**.
-4. **Attendance:** mark a scheduled occurrence Present, Tardy, or Absent.
+4. **Demo attendance:** mark a scheduled occurrence Present, Tardy, or Absent.
    Switch to **Mr. Santos** to see how a later teacher receives attendance
    context from an earlier class.
+   In the signed-in pilot, set a class room and recurring period first, then
+   select a date and record attendance for that class. Periods with attendance
+   and the room cannot be changed afterwards; "Mark unmarked present" leaves
+   existing entries alone. Attendance can be marked only within the class term;
+   clearing a mistaken mark returns it to Not marked without unlocking the room
+   or period.
 5. **Principal:** review the behavior-referral workflow and its audit trail.
 6. **Reset demo** restores the sample state.
 
@@ -192,14 +200,15 @@ authorization. Do not treat either mode as ready for real student records.
 | Scores and comments | Browser only | Normalized database records with audit events |
 | Draft/released and automatic release | Browser only | Normalized database records |
 | Student New/Updated read state | Browser simulation only | Not implemented |
-| Scheduled attendance | Browser only | Not implemented |
+| Scheduled attendance | Browser only, simulated sharing | Teacher's own classes, normalized database records |
 | Behavior referrals | Browser only | Not implemented |
 | Supabase Auth account/session | N/A | Session + application profile |
 
 Not yet connected to persistence:
 
 - student invitation emails or independent student logins
-- saving attendance or behavior referrals in normalized production tables
+- cross-teacher or student attendance access, and saving behavior referrals in
+  normalized production tables
 - production grade-release, quarter-lock, export, and
   notification workflows
 

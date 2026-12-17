@@ -62,6 +62,18 @@ const operation = (
         target_class_id: input.classId,
         auto_release_value: input.autoRelease,
       });
+    case 'loadAttendance':
+    case 'setAttendanceRoom':
+    case 'saveAttendanceSchedule':
+    case 'deleteAttendanceSchedule':
+    case 'markAttendance':
+    case 'markUnmarkedPresent':
+    case 'clearAttendance':
+      return rpc('teacher_attendance', {
+        actor_user_id: actorUserId,
+        action_value: input.action,
+        input_value: input,
+      });
   }
 };
 
@@ -113,6 +125,21 @@ Deno.serve(async (request) => {
       console.error(`Failed teacher operation ${body.action}`, result.response.status, detail);
       if (detail.includes('operation_target_mismatch')) {
         return json({ error: 'operation_target_mismatch' }, { status: 409, headers });
+      }
+      if (detail.includes('attendance_schedule_locked') || detail.includes('attendance_room_locked')) {
+        return json({ error: 'attendance_locked' }, { status: 409, headers });
+      }
+      if (detail.includes('attendance_room_required')) {
+        return json({ error: 'attendance_room_required' }, { status: 422, headers });
+      }
+      if (detail.includes('attendance_date_outside_term')) {
+        return json({ error: 'attendance_date_outside_term' }, { status: 422, headers });
+      }
+      if (detail.includes('attendance_schedule_missing')) {
+        return json({ error: 'attendance_schedule_missing' }, { status: 409, headers });
+      }
+      if (detail.includes('class_schedules_class_id_weekday_starts_at_key')) {
+        return json({ error: 'attendance_schedule_duplicate' }, { status: 409, headers });
       }
       if (detail.includes('forbidden')) {
         return json({ error: 'teacher_operation_forbidden' }, { status: 403, headers });
