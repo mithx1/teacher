@@ -18,6 +18,7 @@ export interface Teacher {
 export interface Student {
   id: string;
   firstName: string;
+  middleName?: string;
   lastName: string;
   email: string;
   /** invited = invite sent, not yet accepted (ADR-007). */

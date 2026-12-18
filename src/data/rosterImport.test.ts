@@ -10,6 +10,17 @@ describe('parseRoster', () => {
     expect(rows[1]).toMatchObject({ firstName: 'Isabel', lastName: 'Peña', email: 'isabel@example.com', errors: [] });
   });
 
+  it('parses an optional middle name in four-column roster rows', () => {
+    const [row] = parseRoster('Juan\tMiguel\tDela Cruz\tjuan@example.com', []);
+    expect(row).toMatchObject({
+      firstName: 'Juan',
+      middleName: 'Miguel',
+      lastName: 'Dela Cruz',
+      email: 'juan@example.com',
+      errors: [],
+    });
+  });
+
   it('parses "Last, First" names in two-column CSV', () => {
     const [row] = parseRoster('"Dela Cruz, Juan",juan@example.com', []);
     expect(row).toMatchObject({ firstName: 'Juan', lastName: 'Dela Cruz', errors: [] });
@@ -62,6 +73,23 @@ describe('parseRoster', () => {
 
     expect(next.students).toHaveLength(originalStudentCount);
     expect(next.classes[1].studentIds).toContain('s1');
+  });
+
+  it('updates middle name when linking an existing student by email', () => {
+    const state = createDemoState();
+
+    const next = reducer(state, {
+      type: 'addStudents',
+      classId: 'eng9-rizal',
+      students: [{
+        firstName: 'Juan',
+        middleName: 'Miguel',
+        lastName: 'Dela Cruz',
+        email: 'JUAN.DELACRUZ@example.com',
+      }],
+    });
+
+    expect(next.students.find((student) => student.id === 's1')?.middleName).toBe('Miguel');
   });
 });
 

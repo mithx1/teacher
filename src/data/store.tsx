@@ -137,6 +137,7 @@ export function reducer(state: DemoState, action: Action): DemoState {
     case 'addStudents': {
       const byEmail = new Map(state.students.map((student) => [student.email.toLowerCase(), student]));
       const created: Student[] = [];
+      const updated = new Map<string, Student>();
       const studentIds = new Set(
         state.classes.find((cls) => cls.id === action.classId)?.studentIds ?? [],
       );
@@ -147,12 +148,19 @@ export function reducer(state: DemoState, action: Action): DemoState {
           existing = { ...student, id: newId('s'), status: 'invited' };
           byEmail.set(email, existing);
           created.push(existing);
+        } else {
+          existing = { ...existing, firstName: student.firstName, middleName: student.middleName, lastName: student.lastName };
+          byEmail.set(email, existing);
+          updated.set(existing.id, existing);
         }
         studentIds.add(existing.id);
       }
       return {
         ...state,
-        students: [...state.students, ...created],
+        students: [
+          ...state.students.map((student) => updated.get(student.id) ?? student),
+          ...created,
+        ],
         classes: state.classes.map((c) =>
           c.id === action.classId ? { ...c, studentIds: [...studentIds] } : c,
         ),

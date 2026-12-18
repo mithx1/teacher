@@ -25,7 +25,7 @@ Students see only their own grades ([ADR-002](0002-mvp-roles-teacher-and-student
 
 Option 2, with a join code as a convenience:
 
-* The **teacher's roster is the source of truth.** The teacher adds students (name and email, manually or by import).
+* The **teacher's roster is the source of truth.** The teacher adds students (first name, optional middle name, last name and email, manually or by import).
 * Each roster entry gets a **one-time, expiring invite link** sent by email. Accepting it creates or links the student's account to **that** roster entry.
 * **Join code (optional):** a student who joins with a class code goes into a **pending** state and sees no grades until the teacher **approves and matches** them to a roster entry.
 * **Personal email addresses are accepted.** No school-domain requirement.

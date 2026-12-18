@@ -7,18 +7,21 @@ const teachers: Teacher[] = [
   { id: 't2', name: 'Mr. Santos' },
 ];
 
-const students: Student[] = [
-  ['s1', 'Juan', 'Dela Cruz'],
-  ['s2', 'Maria', 'Santos'],
-  ['s3', 'Jose', 'Reyes'],
-  ['s4', 'Ana', 'Bautista'],
-  ['s5', 'Miguel', 'Garcia'],
-  ['s6', 'Sofia', 'Mendoza'],
-  ['s7', 'Paolo', 'Ramos'],
-  ['s8', 'Isabel', 'Peña'],
-].map(([id, firstName, lastName], i) => ({
+const studentRows: Array<[string, string, string | undefined, string]> = [
+  ['s1', 'Juan', 'Miguel', 'Dela Cruz'],
+  ['s2', 'Maria', undefined, 'Santos'],
+  ['s3', 'Jose', undefined, 'Reyes'],
+  ['s4', 'Ana', undefined, 'Bautista'],
+  ['s5', 'Miguel', undefined, 'Garcia'],
+  ['s6', 'Sofia', undefined, 'Mendoza'],
+  ['s7', 'Paolo', undefined, 'Ramos'],
+  ['s8', 'Isabel', undefined, 'Peña'],
+];
+
+const students: Student[] = studentRows.map(([id, firstName, middleName, lastName], i) => ({
   id,
   firstName,
+  middleName,
   lastName,
   email: `${firstName.toLowerCase()}.${lastName.toLowerCase().replace(/\s/g, '').replace('ñ', 'n')}@example.com`,
   status: i === 7 ? 'invited' : 'active',

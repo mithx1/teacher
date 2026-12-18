@@ -60,6 +60,7 @@ export function isValidDemoState(value: unknown): value is DemoState {
       isRecord(student) &&
       isId(student.id) &&
       isText(student.firstName) &&
+      (student.middleName === undefined || typeof student.middleName === 'string') &&
       isText(student.lastName) &&
       isText(student.email) &&
       (student.status === 'active' || student.status === 'invited')

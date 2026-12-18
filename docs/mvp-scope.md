@@ -13,7 +13,7 @@ Consolidated from ADR-001 to ADR-018.
    time-limited password-reset email. *(ADR-017, ADR-018)*
 2. The teacher creates a **school year** from a preset (JHS: 4 quarters / SHS: 2 semesters × 2 quarters) and creates **classes** (subject + section). Setup can be copied between sections. *(ADR-008)*
 3. The teacher chooses a **grading scheme template** (DepEd-style JHS/SHS or custom weighted categories) and adjusts it if needed. *(ADR-004)*
-4. The teacher **types roster entries into an editable table or pastes them in** (CSV or rows from a spreadsheet), checks the row-by-row validation, and confirms. Students receive **invite links** by email. Code-joins need teacher approval. *(ADR-007, ADR-010)*
+4. The teacher **types roster entries into an editable table or pastes them in** (CSV or rows from a spreadsheet), with first name, optional middle name, last name and email, checks the row-by-row validation, and confirms. Students receive **invite links** by email. Code-joins need teacher approval. *(ADR-007, ADR-010)*
 5. The teacher creates **assessments** and enters **scores and an optional comment for each score**. *(ADR-004, ADR-009)*
 6. The teacher **releases** each assessment, or release is automatic if the class is set that way. *(ADR-005)*
 7. Students sign in and see **released scores, comments, the running quarter grade ("so far, N of M") and a plain-language breakdown**, with "new" and "updated" indicators. *(ADR-005, ADR-009)*

@@ -24,7 +24,7 @@ Deno.test('accepts the five teacher operations', () => {
     {
       action: 'addStudents',
       classId,
-      students: [{ firstName: 'Ana', lastName: 'Reyes', email: 'ana@example.invalid' }],
+      students: [{ firstName: 'Ana', middleName: 'Maria', lastName: 'Reyes', email: 'ana@example.invalid' }],
     },
     {
       action: 'createAssessment',

@@ -15,7 +15,8 @@ import type {
 } from './types';
 import { attendanceKey, scoreKey } from './types';
 
-export const fullName = (s: Pick<Student, 'firstName' | 'lastName'>) => `${s.firstName} ${s.lastName}`;
+export const fullName = (s: Pick<Student, 'firstName' | 'middleName' | 'lastName'>) =>
+  [s.firstName, s.middleName?.trim(), s.lastName].filter(Boolean).join(' ');
 
 export function getClass(state: DemoState, classId: string): ClassRoom | undefined {
   return state.classes.find((c) => c.id === classId);

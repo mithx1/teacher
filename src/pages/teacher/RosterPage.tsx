@@ -8,23 +8,24 @@ import { classStudents, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { NotFound } from '../NotFound';
 
-const SAMPLE = `First name\tLast name\tEmail
-Carlo\tVillanueva\tcarlo.villanueva@example.com
-Bea\tAquino\tbea.aquino@example.com
-Liza\tTorres\tliza.torres@example`;
+const SAMPLE = `First name\tMiddle name\tLast name\tEmail
+Carlo\tJose\tVillanueva\tcarlo.villanueva@example.com
+Bea\tMaria\tAquino\tbea.aquino@example.com
+Liza\tAnne\tTorres\tliza.torres@example.com`;
 
-const FIELD_LABELS = { firstName: 'First name', lastName: 'Last name', email: 'Email' };
+const FIELD_LABELS = { firstName: 'First name', middleName: 'Middle name', lastName: 'Last name', email: 'Email' };
 
 interface DraftRow {
   id: number;
   firstName: string;
+  middleName: string;
   lastName: string;
   email: string;
 }
 
 let nextRowId = 0;
-const blankRow = (): DraftRow => ({ id: nextRowId++, firstName: '', lastName: '', email: '' });
-const isBlank = (r: DraftRow) => !r.firstName.trim() && !r.lastName.trim() && !r.email.trim();
+const blankRow = (): DraftRow => ({ id: nextRowId++, firstName: '', middleName: '', lastName: '', email: '' });
+const isBlank = (r: DraftRow) => !r.firstName.trim() && !r.middleName.trim() && !r.lastName.trim() && !r.email.trim();
 
 export function RosterPage() {
   const { classId = '' } = useParams();
@@ -61,7 +62,7 @@ export function RosterPage() {
 
   async function save() {
     if (!cls) return;
-    const toAdd = valid.map(({ firstName, lastName, email }) => ({ firstName, lastName, email }));
+    const toAdd = valid.map(({ firstName, middleName, lastName, email }) => ({ firstName, middleName, lastName, email }));
     const savedIds = new Set(filled.filter((r) => checked.get(r.id)?.errors.length === 0).map((r) => r.id));
     const count = `${toAdd.length} ${toAdd.length === 1 ? 'student' : 'students'}`;
     setError('');
@@ -112,7 +113,7 @@ export function RosterPage() {
               {students.map((s) => (
                 <tr key={s.id}>
                   <th scope="row">
-                    {s.lastName}, {s.firstName}
+                    {s.lastName}, {[s.firstName, s.middleName].filter(Boolean).join(' ')}
                   </th>
                   <td>{s.email}</td>
                   <td>
@@ -143,6 +144,7 @@ export function RosterPage() {
                 <tr>
                   <th scope="col">Row</th>
                   <th scope="col">First name</th>
+                  <th scope="col">Middle name</th>
                   <th scope="col">Last name</th>
                   <th scope="col">Email</th>
                   <th scope="col">Check</th>
@@ -156,7 +158,7 @@ export function RosterPage() {
                   return (
                     <tr key={row.id} className={result?.errors.length ? 'row-error' : undefined}>
                       <td>{n}</td>
-                      {(['firstName', 'lastName', 'email'] as const).map((field) => (
+                      {(['firstName', 'middleName', 'lastName', 'email'] as const).map((field) => (
                         <td key={field}>
                           <TextField
                             aria-label={`${FIELD_LABELS[field]}, row ${n}`}
@@ -211,7 +213,8 @@ export function RosterPage() {
         <TextField value={text} onChange={setText} className="react-aria-TextField" isDisabled={saving}>
           <Label>Paste rows here</Label>
           <Text slot="description">
-            Copy columns from Excel or Google Sheets: First name, Last name, Email (or Full name, Email). A header row is
+            Copy columns from Excel or Google Sheets: First name, Middle name, Last name, Email (or First name, Last name, Email).
+            A middle name is optional. Full name, Email is also supported. A header row is
             fine. Add at most {MAX_ROSTER_ROWS} students at once.
           </Text>
           <TextArea rows={6} spellCheck={false} />
@@ -221,7 +224,7 @@ export function RosterPage() {
             className="react-aria-Button primary"
             isDisabled={saving || !text.trim()}
             onPress={() => {
-              const pasted = parseRoster(text, []).map(({ firstName, lastName, email }) => ({ id: nextRowId++, firstName, lastName, email }));
+              const pasted = parseRoster(text, []).map(({ firstName, middleName, lastName, email }) => ({ id: nextRowId++, firstName, middleName: middleName ?? '', lastName, email }));
               setRows((current) => [...current.filter((r) => !isBlank(r)), ...pasted]);
               setText('');
             }}

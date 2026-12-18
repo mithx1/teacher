@@ -1,5 +1,6 @@
 export interface SyntheticStudentInput {
   firstName: string;
+  middleName?: string;
   lastName: string;
   email: string;
 }
@@ -105,6 +106,8 @@ const isStudent = (value: unknown): value is SyntheticStudentInput => {
   const student = value as Partial<SyntheticStudentInput>;
   return (
     isText(student.firstName, 80) &&
+    (student.middleName === undefined ||
+      (typeof student.middleName === 'string' && student.middleName.length <= 80)) &&
     isText(student.lastName, 80) &&
     typeof student.email === 'string' &&
     student.email.length <= 254 &&

@@ -6,6 +6,7 @@
 export interface RosterRow {
   line: number;
   firstName: string;
+  middleName?: string;
   lastName: string;
   email: string;
   errors: string[];
@@ -41,9 +42,12 @@ export function parseRoster(text: string, existingEmails: string[]): RosterRow[]
     if (rows.length === 0 && cells.some((c) => /e-?mail/i.test(c))) return; // header row
 
     let firstName = '';
+    let middleName = '';
     let lastName = '';
     let email = '';
-    if (cells.length >= 3) {
+    if (cells.length >= 4) {
+      [firstName, middleName, lastName, email] = cells;
+    } else if (cells.length === 3) {
       [firstName, lastName, email] = cells;
     } else if (cells.length === 2) {
       const name = cells[0];
@@ -63,7 +67,7 @@ export function parseRoster(text: string, existingEmails: string[]): RosterRow[]
       firstName = email ? '' : (cells[0] ?? '');
     }
 
-    rows.push({ line: i + 1, firstName, lastName, email });
+    rows.push({ line: i + 1, firstName, middleName, lastName, email });
   });
   return validateRoster(rows, existingEmails);
 }
@@ -74,6 +78,7 @@ export function validateRoster(input: Omit<RosterRow, 'errors'>[], existingEmail
   const seen = new Map<string, number>();
   return input.map((row, index) => {
     const firstName = row.firstName.trim();
+    const middleName = row.middleName?.trim() ?? '';
     const lastName = row.lastName.trim();
     const email = row.email.trim();
     const errors: string[] = [];
@@ -88,6 +93,6 @@ export function validateRoster(input: Omit<RosterRow, 'errors'>[], existingEmail
     if (index >= MAX_ROSTER_ROWS) {
       errors.push(`Only ${MAX_ROSTER_ROWS} rows can be added at once`);
     }
-    return { line: row.line, firstName, lastName, email, errors };
+    return { line: row.line, firstName, middleName, lastName, email, errors };
   });
 }

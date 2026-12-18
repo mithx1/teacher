@@ -25,7 +25,7 @@ Teachers need to get rosters in without retyping them, and to get grades out. Th
 
 Option 2:
 
-* **Roster import:** upload a CSV **or paste rows copied from Excel or Google Sheets** (name, email). A **preview with row-by-row validation** (missing fields, invalid or duplicate emails, students already on the roster) appears before saving. Nothing is written until the teacher confirms. Import creates roster entries and queues invites (ADR-007).
+* **Roster import:** upload a CSV **or paste rows copied from Excel or Google Sheets** (first name, optional middle name, last name and email). A **preview with row-by-row validation** (missing fields, invalid or duplicate emails, students already on the roster) appears before saving. Nothing is written until the teacher confirms. Import creates roster entries and queues invites (ADR-007).
 * **Grade export:** per-class CSV of assessment scores, category subtotals and grading-period grades, encoded as UTF-8 so names like "Peña" survive. Exports are recorded in the history.
 * **CSV safety:** escape values beginning with `=`, `+`, `-`, `@`, tab or carriage return to prevent formula injection when the file is opened in spreadsheets.
 

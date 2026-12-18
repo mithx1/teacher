@@ -36,6 +36,7 @@ export interface TeacherWorkspace {
     students: Array<{
       id: string;
       firstName: string;
+      middleName?: string;
       lastName: string;
       email: string;
       status: 'active' | 'invited';
@@ -199,7 +200,7 @@ export const createProductionClass = (
 export const addProductionStudents = (
   session: AuthSession,
   classId: string,
-  students: Array<{ firstName: string; lastName: string; email: string }>,
+  students: Array<{ firstName: string; middleName?: string; lastName: string; email: string }>,
 ) => productionTeacherAction<{
   students: TeacherWorkspace['classes'][number]['students'];
 }>(session, 'addStudents', { classId, students });
@@ -313,6 +314,7 @@ export function teacherWorkspaceToState(workspace: TeacherWorkspace): DemoState 
       students.set(student.id, {
         id: student.id,
         firstName: student.firstName,
+        middleName: student.middleName,
         lastName: student.lastName,
         email: student.email,
         status: student.status,

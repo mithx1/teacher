@@ -71,7 +71,7 @@ select 'students', add_teacher_students(
   '10000000-0000-4000-8000-000000000101',
   (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
   '[
-    {"firstName":"Ana","lastName":"Reyes","email":"ANA@EXAMPLE.INVALID"},
+    {"firstName":"Ana","middleName":"Maria","lastName":"Reyes","email":"ANA@EXAMPLE.INVALID"},
     {"firstName":"Ben","lastName":"Cruz","email":"ben@example.invalid"},
     {"firstName":"Ana","lastName":"Reyes","email":"ana@example.invalid"}
   ]'::jsonb
@@ -93,6 +93,12 @@ select is(
   ),
   2,
   'synthetic students are non-auth profiles'
+);
+
+select is(
+  (select middle_name from app_users where email = 'ana@example.invalid'),
+  'Maria',
+  'student middle name is stored'
 );
 
 insert into operation_results
