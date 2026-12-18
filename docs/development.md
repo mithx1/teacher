@@ -150,11 +150,12 @@ confirmation emails retain their original redirect, so request a new email
 after updating the configuration.
 Password recovery uses the same application base URL and redirect allow-list.
 
-The allow-list is currently explicit in
-`supabase/functions/_shared/http.ts`: localhost Vite origins and
-`https://mithx1.github.io`. Update it deliberately when the application moves
-to another origin. CORS is not authorization; bearer-token and database checks
-remain required.
+The Edge Functions use localhost Vite origins and `https://mithx1.github.io`
+by default. For another deployment, set the server-only
+`ALLOWED_APP_ORIGINS` secret to a comma-separated list of exact origins, for
+example `https://gradebook.example,https://preview.gradebook.example`. Do not
+add paths or trailing slashes. CORS is not authorization; bearer-token and
+database checks remain required.
 
 ### Deploy migrations from GitHub Actions
 

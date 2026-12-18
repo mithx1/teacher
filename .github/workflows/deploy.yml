@@ -29,7 +29,21 @@ jobs:
           deno-version: v2.x
       - run: deno test supabase/functions/_shared/http_test.ts supabase/functions/_shared/save_score_input_test.ts supabase/functions/_shared/teacher_operations_input_test.ts
       - run: deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts
-      - run: npm exec supabase -- start
+      - name: Verify Docker
+        run: docker info
+      - name: Start local Supabase
+        shell: bash
+        run: |
+          status=1
+          for attempt in 1 2 3; do
+            if npm exec supabase -- start; then
+              status=0
+              break
+            fi
+            echo "Supabase start attempt $attempt failed; retrying..." >&2
+            sleep 10
+          done
+          exit "$status"
       - run: npm exec supabase -- test db
       - run: npm run build
         env:

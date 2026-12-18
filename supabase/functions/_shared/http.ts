@@ -4,6 +4,21 @@ export const allowedOrigins = new Set([
   'https://mithx1.github.io',
 ]);
 
+export const parseAllowedOrigins = (configured: string | undefined): Set<string> => {
+  if (!configured?.trim()) return new Set(allowedOrigins);
+  const origins = configured.split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) =>
+      origin.startsWith('https://') ||
+      origin.startsWith('http://localhost') ||
+      origin.startsWith('http://127.0.0.1'));
+  return origins.length > 0 ? new Set(origins) : new Set(allowedOrigins);
+};
+
+export const getAllowedOrigins = (): Set<string> => {
+  return parseAllowedOrigins(Deno.env.get('ALLOWED_APP_ORIGINS'));
+};
+
 export const fetchWithTimeout = (
   input: RequestInfo | URL,
   init: RequestInit = {},
@@ -18,7 +33,7 @@ export const json = (body: unknown, init: ResponseInit = {}): Response => {
 
 export const responseContext = (request: Request) => {
   const suppliedOrigin = request.headers.get('origin');
-  const origin = suppliedOrigin && allowedOrigins.has(suppliedOrigin) ? suppliedOrigin : null;
+  const origin = suppliedOrigin && getAllowedOrigins().has(suppliedOrigin) ? suppliedOrigin : null;
   const headers: Record<string, string> = {
     ...(origin ? { 'access-control-allow-origin': origin } : {}),
     'access-control-allow-headers': 'authorization, content-type',
