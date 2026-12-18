@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(33);
 
 insert into app_users (id, email, display_name)
 values
@@ -73,7 +73,7 @@ select 'students', add_teacher_students(
   '[
     {"firstName":"Ana","middleName":"Maria","lastName":"Reyes","email":"ANA@EXAMPLE.INVALID"},
     {"firstName":"Ben","lastName":"Cruz","email":"ben@example.invalid"},
-    {"firstName":"Ana","lastName":"Reyes","email":"ana@example.invalid"}
+    {"firstName":"Ana","middleName":"Maria","lastName":"Reyes","email":"ana@example.invalid"}
   ]'::jsonb
 );
 
@@ -105,7 +105,7 @@ insert into operation_results
 select 'students-repeat', add_teacher_students(
   '10000000-0000-4000-8000-000000000101',
   (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
-  '[{"firstName":"Ana","lastName":"Reyes","email":"ana@example.invalid"}]'::jsonb
+  '[{"firstName":"Ana","middleName":"Maria","lastName":"Reyes","email":"ana@example.invalid"}]'::jsonb
 );
 
 select is(
