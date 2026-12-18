@@ -71,6 +71,16 @@ export function PilotAttendancePage() {
   const matching = data?.schedules.filter((item) => item.weekday === new Date(`${date}T12:00:00`).getDay()) ?? [];
   const selected = matching.find((item) => item.id === selectedId) ?? matching[0];
   const inTerm = Boolean(data && date >= data.termStart && date <= data.termEnd);
+  const counts: Record<AttendanceStatus | 'not-marked', number> = {
+    present: 0,
+    tardy: 0,
+    absent: 0,
+    'not-marked': 0,
+  };
+  students.forEach((student) => {
+    const record = data?.records.find((item) => item.scheduleId === selected?.id && item.studentId === student.id);
+    counts[record?.status ?? 'not-marked'] += 1;
+  });
   const perform = async (operation: () => Promise<unknown>, success: string) => {
     if (!productionSession || busy) return;
     setBusy(true);
@@ -109,96 +119,45 @@ export function PilotAttendancePage() {
       <p className="note">Synthetic data only. Attendance is visible only for your own classes.</p>
       <Status message={status} />
       {error && <p className="error-text" role="alert">{error}</p>}
-      <label className="field-inline">School date
+      <div className="attendance-toolbar">
+        <label className="field-inline">School date
         <input type="date" required value={date} onChange={(event) => setDate(event.target.value)} disabled={busy} />
-      </label>
+        </label>
+        {selected && <p className="muted">{selected.startTime}–{selected.endTime} · {data?.room || 'Room not set'}</p>}
+      </div>
       {!date && <p>Select a school date to load attendance.</p>}
       {loading && <p role="status">Loading attendance…</p>}
       {data && productionSession && !loading && (
         <>
-          <section aria-labelledby="room-heading">
-            <h2 id="room-heading">Class room</h2>
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              void perform(() => setPilotRoom(productionSession, classId, room), 'Room saved.');
-            }}>
-              <label className="field-inline">
-                Room
-                <input required maxLength={120} value={room} onChange={(event) => setRoom(event.target.value)} disabled={busy || data.roomLocked} />
-                <button className="react-aria-Button" disabled={busy || data.roomLocked}>Save room</button>
-              </label>
-            </form>
-            {data.roomLocked && <p className="muted">The room is locked because attendance has been recorded.</p>}
-          </section>
-
-          <section aria-labelledby="schedule-heading">
-            <h2 id="schedule-heading">Recurring schedule</h2>
-            <p className="muted">Periods with recorded attendance cannot be changed or removed.</p>
-            {data.schedules.length === 0 ? <p>No periods scheduled yet.</p> : (
-              <ul>
-                {data.schedules.map((item) => (
-                  <li key={item.id}>
-                    {days[item.weekday]} {item.startTime}–{item.endTime}{' '}
-                    {item.locked ? ' (locked)' : (
-                      <>
-                        <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
-                          setEditingId(item.id);
-                          setWeekday(String(item.weekday));
-                          setStartTime(item.startTime);
-                          setEndTime(item.endTime);
-                        }}>Edit</button>{' '}
-                        <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
-                          void perform(async () => {
-                            await deletePilotSchedule(productionSession, classId, item.id);
-                            if (editingId === item.id) resetSchedule();
-                          }, 'Period removed.');
-                        }}>Remove</button>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              if (endTime <= startTime) {
-                setError('End time must be after start time.');
-                return;
-              }
-              const scheduleId = editingId || crypto.randomUUID();
-              void perform(async () => {
-                await savePilotSchedule(productionSession, classId, { scheduleId, editing: Boolean(editingId), weekday: Number(weekday), startTime, endTime });
-                resetSchedule();
-              }, 'Period saved.');
-            }}>
-              <h3>{editingId ? 'Edit period' : 'Add period'}</h3>
-              <label className="field-inline">Day
-                <select value={weekday} onChange={(event) => setWeekday(event.target.value)} disabled={busy}>
-                  {days.map((day, index) => <option key={day} value={index}>{day}</option>)}
-                </select>
-              </label>
-              <label className="field-inline">Start <input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)} disabled={busy} /></label>
-              <label className="field-inline">End <input type="time" required value={endTime} onChange={(event) => setEndTime(event.target.value)} disabled={busy} /></label>
-              <button className="react-aria-Button" disabled={busy}>{editingId ? 'Save period' : 'Add period'}</button>{' '}
-              {editingId && <button className="react-aria-Button" type="button" onClick={resetSchedule} disabled={busy}>Cancel</button>}
-            </form>
-          </section>
-
-          <section aria-labelledby="roll-heading">
-            <h2 id="roll-heading">Period roll call</h2>
+          <section aria-labelledby="roll-heading" className="attendance-rollcall">
+            <div className="section-head">
+              <div>
+                <h2 id="roll-heading">Take attendance</h2>
+                {matching.length > 1 && (
+                  <label className="field-inline">Class period
+                    <select value={selected?.id ?? ''} onChange={(event) => setSelectedId(event.target.value)} disabled={busy}>
+                      {matching.map((item) => <option key={item.id} value={item.id}>{item.startTime}–{item.endTime}</option>)}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <button className="react-aria-Button primary" type="button" disabled={busy || !inTerm || !data.room || students.length === 0} onClick={() => {
+                if (selected) void perform(() => markPilotUnmarkedPresent(productionSession, { classId, scheduleId: selected.id, date }), 'Unmarked students marked present.');
+              }}>Mark unmarked present</button>
+            </div>
             {!inTerm && <p className="warning">Attendance can only be recorded during the class term ({data.termStart} to {data.termEnd}).</p>}
             {matching.length === 0 ? <p>No period is scheduled on this date.</p> : (
               <>
-                <label className="field-inline">Class period
-                  <select value={selected?.id ?? ''} onChange={(event) => setSelectedId(event.target.value)} disabled={busy}>
-                    {matching.map((item) => <option key={item.id} value={item.id}>{item.startTime}–{item.endTime}</option>)}
-                  </select>
-                </label>
-                <p>Expected location: {data.room || 'Set a room first'} · {cls.subject}</p>
-                <button className="react-aria-Button" type="button" disabled={busy || !inTerm || !data.room || students.length === 0} onClick={() => {
-                  if (selected) void perform(() => markPilotUnmarkedPresent(productionSession, { classId, scheduleId: selected.id, date }), 'Unmarked students marked present.');
-                }}>Mark unmarked present</button>
-                <div className="table-scroll" role="region" aria-labelledby="roll-heading" tabIndex={0}>
+                <dl className="attendance-summary" aria-label="Attendance totals">
+                  {(['present', 'tardy', 'absent', 'not-marked'] as const).map((value) => (
+                    <div key={value} className={`attendance-total ${value}`}>
+                      <dt>{value === 'not-marked' ? 'Not marked' : labels[value]}</dt>
+                      <dd>{counts[value]}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {!data.room && <p className="warning">Set a classroom before recording attendance.</p>}
+                <div className="table-scroll attendance-roster" role="region" aria-labelledby="roll-heading" tabIndex={0}>
                   <table className="attendance-table">
                     <thead><tr><th scope="col">Student</th><th scope="col">Attendance</th><th scope="col">Last updated</th></tr></thead>
                     <tbody>{students.map((student) => {
@@ -206,10 +165,10 @@ export function PilotAttendancePage() {
                       return <tr key={student.id}>
                         <th scope="row">{student.lastName}, {student.firstName}</th>
                         <td>
-                          <fieldset disabled={busy || !inTerm || !data.room}>
+                          <fieldset className="pilot-attendance-options" disabled={busy || !inTerm || !data.room}>
                             <legend className="sr-only">Attendance for {fullName(student)}</legend>
                             {(['present', 'tardy', 'absent'] as const).map((value) => (
-                              <label key={value}>
+                              <label key={value} className={`attendance-choice ${value}${record?.status === value ? ' selected' : ''}`}>
                                 <input type="radio" name={`attendance-${student.id}`} checked={record?.status === value} onChange={() => {
                                   if (selected) void perform(() => markPilotAttendance(productionSession, { classId, scheduleId: selected.id, date, studentId: student.id, status: value }), 'Attendance saved.');
                                 }} /> {labels[value]}{' '}
@@ -222,7 +181,7 @@ export function PilotAttendancePage() {
                               if (selected) void perform(() => clearPilotAttendance(productionSession, {
                                 classId, scheduleId: selected.id, date, studentId: student.id,
                               }), 'Attendance cleared.');
-                            }}>Clear attendance for {fullName(student)}</button>
+                            }} aria-label={`Clear attendance for ${fullName(student)}`}>Clear</button>
                           )}
                         </td>
                         <td>{record ? new Date(record.updatedAt).toLocaleString() : '—'}</td>
@@ -234,6 +193,76 @@ export function PilotAttendancePage() {
               </>
             )}
           </section>
+          <details className="attendance-settings">
+            <summary>Classroom and schedule settings</summary>
+            <section aria-labelledby="room-heading">
+              <h2 id="room-heading">Class room</h2>
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                void perform(() => setPilotRoom(productionSession, classId, room), 'Room saved.');
+              }}>
+                <label className="field-inline">
+                  Room
+                  <input required maxLength={120} value={room} onChange={(event) => setRoom(event.target.value)} disabled={busy || data.roomLocked} />
+                  <button className="react-aria-Button" disabled={busy || data.roomLocked}>Save room</button>
+                </label>
+              </form>
+              {data.roomLocked && <p className="muted">The room is locked because attendance has been recorded.</p>}
+            </section>
+
+            <section aria-labelledby="schedule-heading">
+              <h2 id="schedule-heading">Recurring schedule</h2>
+              <p className="muted">Periods with recorded attendance cannot be changed or removed.</p>
+              {data.schedules.length === 0 ? <p>No periods scheduled yet.</p> : (
+                <ul>
+                  {data.schedules.map((item) => (
+                    <li key={item.id}>
+                      {days[item.weekday]} {item.startTime}–{item.endTime}{' '}
+                      {item.locked ? ' (locked)' : (
+                        <>
+                          <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
+                            setEditingId(item.id);
+                            setWeekday(String(item.weekday));
+                            setStartTime(item.startTime);
+                            setEndTime(item.endTime);
+                          }}>Edit</button>{' '}
+                          <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
+                            void perform(async () => {
+                              await deletePilotSchedule(productionSession, classId, item.id);
+                              if (editingId === item.id) resetSchedule();
+                            }, 'Period removed.');
+                          }}>Remove</button>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                if (endTime <= startTime) {
+                  setError('End time must be after start time.');
+                  return;
+                }
+                const scheduleId = editingId || crypto.randomUUID();
+                void perform(async () => {
+                  await savePilotSchedule(productionSession, classId, { scheduleId, editing: Boolean(editingId), weekday: Number(weekday), startTime, endTime });
+                  resetSchedule();
+                }, 'Period saved.');
+              }}>
+                <h3>{editingId ? 'Edit period' : 'Add period'}</h3>
+                <label className="field-inline">Day
+                  <select value={weekday} onChange={(event) => setWeekday(event.target.value)} disabled={busy}>
+                    {days.map((day, index) => <option key={day} value={index}>{day}</option>)}
+                  </select>
+                </label>
+                <label className="field-inline">Start <input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)} disabled={busy} /></label>
+                <label className="field-inline">End <input type="time" required value={endTime} onChange={(event) => setEndTime(event.target.value)} disabled={busy} /></label>
+                <button className="react-aria-Button" disabled={busy}>{editingId ? 'Save period' : 'Add period'}</button>{' '}
+                {editingId && <button className="react-aria-Button" type="button" onClick={resetSchedule} disabled={busy}>Cancel</button>}
+              </form>
+            </section>
+          </details>
         </>
       )}
     </>

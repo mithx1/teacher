@@ -113,6 +113,8 @@ describe('teacher pilot attendance', () => {
   };
 
   it('saves a room and period, marks a student, and clears the mark without unlocking', async () => {
+    const settings = container.querySelector<HTMLDetailsElement>('.attendance-settings')!;
+    settings.open = true;
     const roomSection = container.querySelector('[aria-labelledby="room-heading"]')!;
     await setInput(roomSection.querySelector('input')!, 'Room 1');
     await submit(roomSection.querySelector('form')!);
@@ -129,14 +131,20 @@ describe('teacher pilot attendance', () => {
     expect(actions.find((item) => item.action === 'markAttendance')).toMatchObject({
       studentId: student.id, status: 'present', date: '2026-11-30',
     });
+    expect(container.querySelector('.attendance-total.present dd')?.textContent).toBe('1');
     expect(container.textContent).toContain('(locked)');
-    await act(async () => button(`Clear attendance for ${student.firstName}`).click());
+    await act(async () => button('Clear').click());
     expect(actions.find((item) => item.action === 'clearAttendance')).toMatchObject({ studentId: student.id });
     expect(container.textContent).toContain('Not marked');
+    expect(container.querySelector('.attendance-total.present dd')?.textContent).toBe('0');
+    const total = [...container.querySelectorAll('.attendance-total dd')]
+      .reduce((sum, item) => sum + Number(item.textContent), 0);
+    expect(total).toBe(container.querySelectorAll('tbody tr').length);
     expect(container.textContent).toContain('(locked)');
   });
 
   it('closes the edit form after removing the period being edited', async () => {
+    container.querySelector<HTMLDetailsElement>('.attendance-settings')!.open = true;
     const scheduleSection = container.querySelector('[aria-labelledby="schedule-heading"]')!;
     await submit(scheduleSection.querySelector('form')!);
     await act(async () => button('Edit').click());
@@ -147,6 +155,7 @@ describe('teacher pilot attendance', () => {
   });
 
   it('disables marking outside the class term', async () => {
+    container.querySelector<HTMLDetailsElement>('.attendance-settings')!.open = true;
     const roomSection = container.querySelector('[aria-labelledby="room-heading"]')!;
     await setInput(roomSection.querySelector('input')!, 'Room 1');
     await submit(roomSection.querySelector('form')!);
