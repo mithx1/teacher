@@ -165,24 +165,26 @@ export function PilotAttendancePage() {
                       return <tr key={student.id}>
                         <th scope="row">{student.lastName}, {student.firstName}</th>
                         <td>
-                          <fieldset className="pilot-attendance-options" disabled={busy || !inTerm || !data.room}>
-                            <legend className="sr-only">Attendance for {fullName(student)}</legend>
-                            {(['present', 'tardy', 'absent'] as const).map((value) => (
-                              <label key={value} className={`attendance-choice ${value}${record?.status === value ? ' selected' : ''}`}>
-                                <input type="radio" name={`attendance-${student.id}`} checked={record?.status === value} onChange={() => {
-                                  if (selected) void perform(() => markPilotAttendance(productionSession, { classId, scheduleId: selected.id, date, studentId: student.id, status: value }), 'Attendance saved.');
-                                }} /> {labels[value]}{' '}
-                              </label>
-                            ))}
-                          </fieldset>
-                          {!record?.status && <span>Not marked</span>}
-                          {record?.status && (
-                            <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
-                              if (selected) void perform(() => clearPilotAttendance(productionSession, {
-                                classId, scheduleId: selected.id, date, studentId: student.id,
-                              }), 'Attendance cleared.');
-                            }} aria-label={`Clear attendance for ${fullName(student)}`}>Clear</button>
-                          )}
+                          <div className="attendance-controls">
+                            <fieldset className="pilot-attendance-options" disabled={busy || !inTerm || !data.room}>
+                              <legend className="sr-only">Attendance for {fullName(student)}</legend>
+                              {(['present', 'tardy', 'absent'] as const).map((value) => (
+                                <label key={value} className={`attendance-choice ${value}${record?.status === value ? ' selected' : ''}`}>
+                                  <input type="radio" name={`attendance-${student.id}`} checked={record?.status === value} onChange={() => {
+                                    if (selected) void perform(() => markPilotAttendance(productionSession, { classId, scheduleId: selected.id, date, studentId: student.id, status: value }), 'Attendance saved.');
+                                  }} /> {labels[value]}{' '}
+                                </label>
+                              ))}
+                            </fieldset>
+                            {!record?.status && <span className="muted small-text">Not marked</span>}
+                            {record?.status && (
+                              <button className="react-aria-Button small" type="button" disabled={busy} onClick={() => {
+                                if (selected) void perform(() => clearPilotAttendance(productionSession, {
+                                  classId, scheduleId: selected.id, date, studentId: student.id,
+                                }), 'Attendance cleared.');
+                              }} aria-label={`Clear attendance for ${fullName(student)}`}>Clear</button>
+                            )}
+                          </div>
                         </td>
                         <td>{record ? new Date(record.updatedAt).toLocaleString() : '—'}</td>
                       </tr>;
@@ -214,12 +216,14 @@ export function PilotAttendancePage() {
               <h2 id="schedule-heading">Recurring schedule</h2>
               <p className="muted">Periods with recorded attendance cannot be changed or removed.</p>
               {data.schedules.length === 0 ? <p>No periods scheduled yet.</p> : (
-                <ul>
+                <ul className="attendance-schedule-list">
                   {data.schedules.map((item) => (
-                    <li key={item.id}>
-                      {days[item.weekday]} {item.startTime}–{item.endTime}{' '}
-                      {item.locked ? ' (locked)' : (
-                        <>
+                    <li key={item.id} className="attendance-schedule-row">
+                      <span>{days[item.weekday]} <span className="attendance-schedule-time">{item.startTime}–{item.endTime}</span>
+                        {item.locked && <span className="muted"> (locked)</span>}
+                      </span>
+                      {!item.locked && (
+                        <div className="attendance-schedule-actions">
                           <button className="react-aria-Button" type="button" disabled={busy} onClick={() => {
                             setEditingId(item.id);
                             setWeekday(String(item.weekday));
@@ -232,7 +236,7 @@ export function PilotAttendancePage() {
                               if (editingId === item.id) resetSchedule();
                             }, 'Period removed.');
                           }}>Remove</button>
-                        </>
+                        </div>
                       )}
                     </li>
                   ))}
@@ -258,8 +262,10 @@ export function PilotAttendancePage() {
                 </label>
                 <label className="field-inline">Start <input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)} disabled={busy} /></label>
                 <label className="field-inline">End <input type="time" required value={endTime} onChange={(event) => setEndTime(event.target.value)} disabled={busy} /></label>
-                <button className="react-aria-Button" disabled={busy}>{editingId ? 'Save period' : 'Add period'}</button>{' '}
-                {editingId && <button className="react-aria-Button" type="button" onClick={resetSchedule} disabled={busy}>Cancel</button>}
+                <div className="attendance-schedule-form-actions">
+                  <button className="react-aria-Button" disabled={busy}>{editingId ? 'Save period' : 'Add period'}</button>
+                  {editingId && <button className="react-aria-Button" type="button" onClick={resetSchedule} disabled={busy}>Cancel</button>}
+                </div>
               </form>
             </section>
           </details>

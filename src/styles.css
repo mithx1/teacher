@@ -294,7 +294,8 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 .attendance-roster { margin: 0.75rem 0; }
 .attendance-roster tbody tr:last-child th,
 .attendance-roster tbody tr:last-child td { border-bottom: 0; }
-.pilot-attendance-options { display: flex; flex-wrap: wrap; gap: 0.35rem; border: 0; margin: 0; padding: 0; }
+.attendance-controls { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.5rem; width: max-content; }
+.pilot-attendance-options { display: flex; flex-wrap: nowrap; gap: 0.35rem; border: 0; margin: 0; padding: 0; }
 .attendance-choice {
   display: inline-flex; min-height: 40px; align-items: center; gap: 0.35rem; padding: 0.25rem 0.55rem;
   border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 0.9rem; white-space: nowrap;
@@ -307,6 +308,18 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 .attendance-settings summary { min-height: 44px; display: flex; align-items: center; }
 .attendance-settings section { border-top: 1px solid #e5e7eb; margin-top: 0.75rem; padding-top: 0.25rem; }
 .attendance-settings h2 { margin-top: 0.75rem; }
+.attendance-schedule-list { display: grid; gap: 0.5rem; list-style: none; margin: 0.75rem 0; padding: 0; }
+.attendance-schedule-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: #fff;
+}
+.attendance-schedule-time { font-variant-numeric: tabular-nums; }
+.attendance-schedule-actions, .attendance-schedule-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.attendance-settings section[aria-labelledby="schedule-heading"] > form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); align-items: end; gap: 0.75rem 1rem;
+}
+.attendance-settings section[aria-labelledby="schedule-heading"] > form h3 { grid-column: 1 / -1; margin: 0; }
+.attendance-settings section[aria-labelledby="schedule-heading"] > form .field-inline { justify-content: space-between; gap: 0.5rem; margin: 0; }
 
 /* Behavior referrals */
 .form-card, .referral-card {
