@@ -249,9 +249,9 @@ Open `/#/production`.
 - Auth session: `sessionStorage` key `gradebook-production-auth`
 - Signed-in teacher writes: one focused Edge Function operation, then a local
   update or a normalized workspace reload for structural changes
-- A repeated class or assessment operation must target the same workspace,
-  class, and grading period. If the target changed after an uncertain request,
-  refresh and check whether the earlier change was saved before trying again.
+- A repeated class or assessment operation must use the same creation details.
+  If they changed after an uncertain request, refresh and check whether the
+  earlier change was saved before trying again.
 - Reset demo: replaces only unsigned browser demo state
 - Sign-out: restores the unsigned browser demo instead of copying production
   records into `localStorage`

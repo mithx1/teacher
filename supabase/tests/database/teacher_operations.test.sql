@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(43);
 
 insert into app_users (id, email, display_name)
 values
@@ -178,6 +178,23 @@ select lives_ok(
   'repeating class creation is accepted'
 );
 
+select throws_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000101',
+      '10000000-0000-4000-8000-000000000301',
+      'Science',
+      'Rizal',
+      '2026–2027',
+      'deped-jhs-math-sci',
+      true,
+      '10000000-0000-4000-8000-000000000401'
+    )
+  $$,
+  '22023', 'operation_target_mismatch',
+  'a class retry cannot change the subject'
+);
+
 select is(
   (
     select count(*)::int
@@ -219,6 +236,42 @@ select is(
   ),
   1,
   'repeating assessment creation does not create a duplicate'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_assessment(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      (
+        select gp.id
+        from grading_periods gp
+        join classes c on c.term_id = gp.term_id
+        where c.id = (select (result ->> 'classId')::uuid from operation_results where name = 'class')
+        order by gp.starts_on
+        limit 1
+      ),
+      'Changed quiz',
+      'ww',
+      20,
+      '10000000-0000-4000-8000-000000000501'
+    )
+  $$,
+  '22023', 'operation_target_mismatch',
+  'an assessment retry cannot change the title'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_assessment(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      (select (result ->> 'periodId')::uuid from operation_results where name = 'assessment'),
+      'Quiz 1', 'ww', 21, '10000000-0000-4000-8000-000000000501'
+    )
+  $$,
+  '22023', 'operation_target_mismatch',
+  'an assessment retry cannot change the maximum points'
 );
 
 select throws_ok(
@@ -398,6 +451,49 @@ select is(
   'the auto-release setting change is audited'
 );
 
+select lives_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000101',
+      '10000000-0000-4000-8000-000000000301',
+      'Math 9', 'Rizal', '2026–2027', 'deped-jhs-math-sci', true,
+      '10000000-0000-4000-8000-000000000401'
+    )
+  $$,
+  'a class retry matches the original auto-release setting after it changes'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000101',
+      '10000000-0000-4000-8000-000000000301',
+      'Math 9', 'Rizal', '2026–2027', 'deped-jhs-math-sci', false,
+      '10000000-0000-4000-8000-000000000401'
+    )
+  $$,
+  '22023', 'operation_target_mismatch',
+  'a class retry cannot replace the original auto-release setting'
+);
+
+select set_teacher_class_auto_release(
+  '10000000-0000-4000-8000-000000000101',
+  (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+  true
+);
+
+select lives_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000101',
+      '10000000-0000-4000-8000-000000000301',
+      'Math 9', 'Rizal', '2026–2027', 'deped-jhs-math-sci', true,
+      '10000000-0000-4000-8000-000000000401'
+    )
+  $$,
+  'a class retry matches the original setting after two changes'
+);
+
 select throws_ok(
   $$
     update grade_audit_events
@@ -451,6 +547,93 @@ select throws_ok(
   'P0002',
   'workspace_not_found_or_forbidden',
   'another teacher cannot load the workspace'
+);
+
+insert into operation_results
+select 'draft-class', create_teacher_class(
+  '10000000-0000-4000-8000-000000000101',
+  '10000000-0000-4000-8000-000000000301',
+  'Science',
+  'Bonifacio',
+  '2026–2027',
+  'deped-jhs-math-sci',
+  false,
+  '10000000-0000-4000-8000-000000000406'
+);
+
+select add_teacher_students(
+  '10000000-0000-4000-8000-000000000101',
+  (select (result ->> 'classId')::uuid from operation_results where name = 'draft-class'),
+  '[{"firstName":"Celia","lastName":"Santos","email":"celia@example.invalid"}]'::jsonb
+);
+
+insert into operation_results
+select 'draft-assessment', create_teacher_assessment(
+  '10000000-0000-4000-8000-000000000101',
+  (select (result ->> 'classId')::uuid from operation_results where name = 'draft-class'),
+  (
+    select gp.id
+    from grading_periods gp
+    join classes c on c.term_id = gp.term_id
+    where c.id = (select (result ->> 'classId')::uuid from operation_results where name = 'draft-class')
+    order by gp.starts_on
+    limit 1
+  ),
+  'Draft quiz',
+  'ww',
+  20,
+  '10000000-0000-4000-8000-000000000506'
+);
+
+select lives_ok(
+  $$
+    select save_score(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'id')::uuid from operation_results where name = 'draft-assessment'),
+      (select id from app_users where email = 'celia@example.invalid'),
+      10,
+      'Draft',
+      ''
+    )
+  $$,
+  'a draft score can exist before auto-release is enabled'
+);
+
+select lives_ok(
+  $$
+    select set_teacher_class_auto_release(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'draft-class'),
+      true
+    )
+  $$,
+  'auto-release can be enabled for the draft class'
+);
+
+select lives_ok(
+  $$
+    select save_score(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'id')::uuid from operation_results where name = 'draft-assessment'),
+      (select id from app_users where email = 'celia@example.invalid'),
+      11,
+      'Corrected',
+      'Enabled auto-release'
+    )
+  $$,
+  'the existing draft score can be corrected when auto-release starts'
+);
+
+select ok(
+  (
+    select s.updated_after_release_at is null
+      and a.released_at is not null
+    from scores s
+    join assessments a on a.id = s.assessment_id
+    where a.id = (select (result ->> 'id')::uuid from operation_results where name = 'draft-assessment')
+      and s.student_user_id = (select id from app_users where email = 'celia@example.invalid')
+  ),
+  'a draft correction is not marked Updated when auto-release starts'
 );
 
 select finish();

@@ -113,7 +113,7 @@ async function request<T>(
         throw new Error('This email already belongs to a roster entry. Student account linking is not enabled in the teacher pilot.');
       }
       if (error?.error === 'operation_target_mismatch') {
-        throw new Error('This request was already used for a different workspace, class, or period. Refresh the page and check for the earlier change before trying again.');
+        throw new Error('This request was already used with different details. Refresh the page and check for the earlier change before trying again.');
       }
       if (error?.error === 'attendance_locked') {
         throw new Error('This schedule or room cannot be changed after attendance has been recorded.');
