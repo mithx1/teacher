@@ -4,4 +4,7 @@ dist/
 .DS_Store
 .env
 .env.*
+.agents/skills/
+.claude/skills/
+skills-lock.json
 .claude/settings.local.json
