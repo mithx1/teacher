@@ -1,6 +1,6 @@
-# MVP scope (confirmed 2026-11-21; updated 2026-12-15)
+# MVP scope (confirmed 2026-11-21; updated 2026-12-19)
 
-Consolidated from ADR-001 to ADR-018.
+Consolidated from ADR-001 to ADR-020.
 
 ## Who
 

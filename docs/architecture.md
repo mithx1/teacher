@@ -81,6 +81,7 @@ flowchart LR
     StudentHome --> StudentAttendance["/student/attendance"]
     Root --> Principal["/principal"]
     Root --> Production["/production"]
+    Root --> ResetPassword["/reset-password"]
 ```
 
 Hash routing avoids requiring rewrite rules from a static host. Vite's relative
@@ -194,12 +195,12 @@ limited to the server role.
 | `me` | Return the authenticated application profile and provision the first confirmed user/workspace when needed |
 | `workspaces` | Return workspaces/classes/assessments the teacher may test |
 | `save-score` | Validate and transactionally save a normalized score plus audit event |
-| `teacher-operations` | Load a normalized teacher workspace and perform class, roster and assessment operations |
+| `teacher-operations` | Load a normalized teacher workspace and perform class, roster, assessment and synthetic pilot attendance operations |
 
 ## Relational data model
 
-The normalized schema currently implements the first production score slice.
-Attendance and behavior referrals remain prototype-only JSON data.
+The normalized schema implements the production score slice and the synthetic-data
+teacher attendance pilot. Behavior referrals remain prototype-only JSON data.
 
 ```mermaid
 erDiagram
@@ -215,6 +216,9 @@ erDiagram
     CLASSES ||--o{ CLASS_ENROLLMENTS : has
     APP_USERS ||--o{ CLASS_ENROLLMENTS : enrolled_as
     CLASSES ||--o{ ASSESSMENTS : has
+    CLASSES ||--o{ CLASS_SCHEDULES : has
+    CLASS_SCHEDULES ||--o{ PERIOD_ATTENDANCE : receives
+    APP_USERS ||--o{ PERIOD_ATTENDANCE : marks
     GRADING_PERIODS ||--o{ ASSESSMENTS : groups
     ASSESSMENTS ||--o{ SCORES : receives
     APP_USERS ||--o{ SCORES : receives
