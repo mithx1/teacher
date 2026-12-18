@@ -241,9 +241,15 @@ Pushes and pull requests run:
 4. A local Supabase database start and `npm exec supabase -- test db`
 5. `npm run build`
 
-Successful builds on `main` deploy `dist/` to GitHub Pages. Vite uses a relative
-base path and the application uses hash routing, so it can run under
-`/teacher/` without server rewrite rules.
+Successful checks on `main` first apply pending Supabase migrations, then deploy
+`dist/` to GitHub Pages. Configure `SUPABASE_ACCESS_TOKEN` and
+`SUPABASE_DB_PASSWORD` as GitHub Actions secrets and `SUPABASE_PROJECT_ID` as an
+Actions variable. The migration job does not run on pull requests. See the
+[development guide](docs/development.md#deploy-migrations-from-github-actions)
+before enabling the first hosted migration push.
+
+Vite uses a relative base path and the application uses hash routing, so it can
+run under `/teacher/` without server rewrite rules.
 
 ## Product and architecture decisions
 

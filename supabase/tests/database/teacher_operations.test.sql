@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(45);
 
 insert into app_users (id, email, display_name)
 values
@@ -405,6 +405,30 @@ select is(
   ),
   1,
   'an identical score save does not duplicate audit history'
+);
+
+select lives_ok(
+  $$
+    select save_score(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'id')::uuid from operation_results where name = 'assessment'),
+      (select id from app_users where email = 'ana@example.invalid'),
+      19,
+      'Corrected work',
+      'Correct an auto-released score'
+    )
+  $$,
+  'teacher can correct an auto-released score'
+);
+
+select ok(
+  (
+    select updated_after_release_at is not null
+    from scores
+    where assessment_id = (select (result ->> 'id')::uuid from operation_results where name = 'assessment')
+      and student_user_id = (select id from app_users where email = 'ana@example.invalid')
+  ),
+  'correcting an auto-released score is marked Updated'
 );
 
 select is(

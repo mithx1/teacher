@@ -156,10 +156,37 @@ The allow-list is currently explicit in
 to another origin. CORS is not authorization; bearer-token and database checks
 remain required.
 
+### Deploy migrations from GitHub Actions
+
+The `main` workflow runs frontend, Edge Function, local database, and build
+checks first. It then links the hosted project and applies pending migrations;
+the GitHub Pages deployment waits for that job to succeed. Pull requests never
+receive the hosted database credentials.
+
+In the repository's **Settings → Secrets and variables → Actions**, configure:
+
+- Secret `SUPABASE_ACCESS_TOKEN`: a Supabase personal access token scoped to
+  this project with the permissions required to link it and deploy migrations.
+- Secret `SUPABASE_DB_PASSWORD`: the database password for the hosted project.
+- Variable `SUPABASE_PROJECT_ID`: the project's reference, currently
+  `ofdrevkaeknecspfhhka`.
+
+The repository already installs a pinned Supabase CLI through `npm ci`; no
+additional package or paid service is needed. GitHub Free includes 2,000
+CI/CD minutes per month, and standard runners are free for public repositories.
+Supabase Free allows two active projects with 500 MB database storage; projects
+pause after one week of inactivity.
+
+Before configuring these values, verify the hosted migration history and run
+`npm exec supabase -- db push --remote --dry-run` from a machine that can reach
+the hosted database. Review every pending migration: the workflow applies all
+pending files in timestamp order after a successful dry run. Do not edit the
+remote schema directly or run a manual push at the same time as the workflow.
+
 ### Deploy the teacher pilot to the linked hosted project
 
-The repository is already linked to the hosted pilot project. Run
-from the repository root:
+For a manual deployment or recovery, the repository can also be linked from a
+developer machine. Run from the repository root:
 
 ```sh
 npm exec supabase -- login
