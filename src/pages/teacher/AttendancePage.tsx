@@ -187,7 +187,7 @@ export function AttendancePage() {
         </div>
 
         <div className="table-scroll" role="region" aria-labelledby="roll-h" tabIndex={0}>
-          <table className="attendance-table">
+          <table className="attendance-table sticky-first">
             <thead>
               <tr>
                 <th scope="col">Student</th>

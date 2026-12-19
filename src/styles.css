@@ -193,6 +193,9 @@ th, td { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1px solid #e
 thead th { background: #eef0f4; font-size: 0.9rem; }
 tbody th { font-weight: 600; }
 .row-error { background: #fef2f2; }
+/* Keep the student name visible while scrolling sideways. */
+.sticky-first tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: inset -1px 0 0 var(--border); }
+.sticky-first thead tr > :first-child { background: #eef0f4; z-index: 2; }
 
 .warning { background: #fff4d6; border-left: 4px solid #b45309; padding: 0.75rem 1rem; border-radius: 6px; }
 .note { background: #eef2ff; border-left: 4px solid var(--primary); padding: 0.5rem 0.75rem; border-radius: 6px; }

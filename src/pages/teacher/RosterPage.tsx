@@ -102,7 +102,7 @@ export function RosterPage() {
       <section aria-labelledby="roster-h">
         <h2 id="roster-h">Roster</h2>
         <div className="table-scroll" role="region" aria-labelledby="roster-h" tabIndex={0}>
-          <table>
+          <table className="sticky-first">
             <thead>
               <tr>
                 <th scope="col">Name</th>

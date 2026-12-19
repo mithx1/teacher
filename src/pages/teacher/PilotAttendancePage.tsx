@@ -158,7 +158,7 @@ export function PilotAttendancePage() {
                 </dl>
                 {!data.room && <p className="warning">Set a classroom before recording attendance.</p>}
                 <div className="table-scroll attendance-roster" role="region" aria-labelledby="roll-heading" tabIndex={0}>
-                  <table className="attendance-table">
+                  <table className="attendance-table sticky-first">
                     <thead><tr><th scope="col">Student</th><th scope="col">Attendance</th><th scope="col">Last updated</th></tr></thead>
                     <tbody>{students.map((student) => {
                       const record = data.records.find((item) => item.scheduleId === selected?.id && item.studentId === student.id);

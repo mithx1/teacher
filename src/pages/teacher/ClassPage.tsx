@@ -123,7 +123,7 @@ export function ClassPage() {
             <p className="muted">No assignments yet.</p>
           ) : (
             <div className="table-scroll" role="region" aria-label={`Scores by student · ${periodName}`} tabIndex={0}>
-              <table>
+              <table className="sticky-first">
                 <thead>
                   <tr>
                     <th scope="col">Student</th>
@@ -234,7 +234,7 @@ export function ClassPage() {
         <h2 id="grades-h">Grades so far · {periodName}</h2>
         <p className="muted small-text">Includes draft scores. Students only see released ones.</p>
         <div className="table-scroll" role="region" aria-labelledby="grades-h" tabIndex={0}>
-          <table>
+          <table className="sticky-first">
             <thead>
               <tr>
                 <th scope="col">Student</th>
