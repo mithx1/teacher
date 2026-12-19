@@ -1,5 +1,8 @@
 import { isSaveScoreInput } from './save_score_input.ts';
 
+const assessmentId = '00000000-0000-4000-8000-000000000501';
+const studentUserId = '00000000-0000-4000-8000-000000000801';
+
 const assert = (condition: boolean, message: string) => {
   if (!condition) throw new Error(message);
 };
@@ -7,8 +10,8 @@ const assert = (condition: boolean, message: string) => {
 Deno.test('accepts a valid score save', () => {
   assert(
     isSaveScoreInput({
-      assessmentId: 'assessment-id',
-      studentUserId: 'student-id',
+      assessmentId,
+      studentUserId,
       points: 18.5,
       comment: 'Good work',
       note: 'Corrected after review',
@@ -20,8 +23,8 @@ Deno.test('accepts a valid score save', () => {
 Deno.test('accepts an unscored result', () => {
   assert(
     isSaveScoreInput({
-      assessmentId: 'assessment-id',
-      studentUserId: 'student-id',
+      assessmentId,
+      studentUserId,
       points: null,
       comment: '',
     }),
@@ -35,14 +38,20 @@ Deno.test('rejects malformed or non-finite scores', () => {
     {},
     {
       assessmentId: '',
-      studentUserId: 'student-id',
+      studentUserId,
       points: 5,
       comment: '',
     },
     {
-      assessmentId: 'assessment-id',
-      studentUserId: 'student-id',
+      assessmentId,
+      studentUserId,
       points: Number.NaN,
+      comment: '',
+    },
+    {
+      assessmentId: 'assessment-id',
+      studentUserId,
+      points: 5,
       comment: '',
     },
   ];
@@ -54,8 +63,8 @@ Deno.test('rejects malformed or non-finite scores', () => {
 Deno.test('rejects oversized text fields', () => {
   assert(
     !isSaveScoreInput({
-      assessmentId: 'assessment-id',
-      studentUserId: 'student-id',
+      assessmentId,
+      studentUserId,
       points: 10,
       comment: 'x'.repeat(2001),
     }),
@@ -63,8 +72,8 @@ Deno.test('rejects oversized text fields', () => {
   );
   assert(
     !isSaveScoreInput({
-      assessmentId: 'assessment-id',
-      studentUserId: 'student-id',
+      assessmentId,
+      studentUserId,
       points: 10,
       comment: '',
       note: 'x'.repeat(501),
