@@ -102,6 +102,8 @@ select, .react-aria-Input, .react-aria-TextArea, input, textarea {
 .dialog-actions { justify-content: flex-end; }
 .roster-draft .react-aria-TextField { margin: 0; }
 .roster-draft .react-aria-Input { width: 100%; min-width: 9rem; }
+.grid-score { margin: 0; }
+.grid-score .react-aria-Input { width: 5rem; }
 
 .react-aria-Switch { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; font-weight: 600; }
 .react-aria-Switch .indicator {

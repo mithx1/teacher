@@ -9,6 +9,8 @@ import {
   Input,
   Label,
   Modal,
+  Radio,
+  RadioGroup,
   Switch,
   TextField,
 } from 'react-aria-components';
@@ -19,12 +21,14 @@ import {
   setProductionAutoRelease,
 } from '../../api/production';
 import { Badge, ClassNav, PageHeading, PeriodSelect, Status, usePageTitle } from '../../components/common';
-import { classStudents, currentPeriodId, formatDate, getTeacherClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
+import { classStudents, currentPeriodId, formatDate, fullName, getTeacherClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { scoreKey } from '../../data/types';
 import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
+import { useSaveScore } from './useSaveScore';
+import type { Assessment, Score } from '../../data/types';
 
 export function ClassPage() {
   const { classId = '' } = useParams();
@@ -33,6 +37,8 @@ export function ClassPage() {
   const [periodId, setPeriodId] = useState(() => (cls ? currentPeriodId(state, cls) : 'q1'));
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const saveScore = useSaveScore();
+  const [view, setView] = useState<'students' | 'list'>('students');
   usePageTitle(cls ? `${cls.subject} – ${cls.section}` : 'Class');
   if (!cls) return <NotFound />;
 
@@ -103,7 +109,65 @@ export function ClassPage() {
             }}
           />
         </div>
-        {scheme.categories.map((cat) => {
+        <RadioGroup value={view} onChange={(v) => setView(v as 'students' | 'list')} orientation="horizontal" className="role-switch">
+          <Label>View</Label>
+          <div className="segmented">
+            <Radio value="students">By student</Radio>
+            <Radio value="list">By category</Radio>
+          </div>
+        </RadioGroup>
+        {view === 'students' ? (
+          assessments.length === 0 ? (
+            <p className="muted">No assessments yet.</p>
+          ) : (
+            <div className="table-scroll" role="region" aria-label={`Scores by student · ${periodName}`} tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Student</th>
+                    {assessments.map((a) => (
+                      <th scope="col" key={a.id}>
+                        <Link to={`/teacher/classes/${cls.id}/assessments/${a.id}`}>{a.title}</Link>
+                        <div className="muted small-text">
+                          {formatDate(a.createdAt)} · {a.maxPoints} pts{!a.releasedAt && ' · Draft'}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((s) => (
+                    <tr key={s.id}>
+                      <th scope="row">
+                        {s.lastName}, {s.firstName}
+                        {s.status === 'invited' && <span className="muted small-text"> (invited)</span>}
+                      </th>
+                      {assessments.map((a) => (
+                        <td key={a.id}>
+                          <GridScoreCell
+                            assessment={a}
+                            studentName={fullName(s)}
+                            score={state.scores[scoreKey(a.id, s.id)]}
+                            onSave={async (points, comment) => {
+                              setError('');
+                              try {
+                                await saveScore(a.id, s.id, points, comment);
+                                setStatus(`Saved ${a.title} for ${fullName(s)}.`);
+                              } catch (caught) {
+                                setError(errorMessage(caught));
+                                throw caught;
+                              }
+                            }}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : scheme.categories.map((cat) => {
           const list = assessments.filter((a) => a.categoryId === cat.id);
           return (
             <div key={cat.id} className="category-block">
@@ -286,5 +350,49 @@ function AddAssessment({
         </Dialog>
       </Modal>
     </DialogTrigger>
+  );
+}
+
+function GridScoreCell({
+  assessment,
+  studentName,
+  score,
+  onSave,
+}: {
+  assessment: Assessment;
+  studentName: string;
+  score: Score | undefined;
+  onSave: (points: number | null, comment: string) => Promise<void>;
+}) {
+  const [points, setPoints] = useState(score?.points?.toString() ?? '');
+  const [saving, setSaving] = useState(false);
+  const parsed = points.trim() === '' ? null : Number(points);
+  const invalid = parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > assessment.maxPoints);
+
+  return (
+    <TextField
+      value={points}
+      onChange={setPoints}
+      onBlur={async () => {
+        if (invalid || saving || parsed === (score?.points ?? null)) return;
+        setSaving(true);
+        try {
+          // The grid edits points only; keep any comment written on the assessment page.
+          await onSave(parsed, score?.comment ?? '');
+        } catch {
+          setPoints(score?.points?.toString() ?? '');
+        } finally {
+          setSaving(false);
+        }
+      }}
+      inputMode="decimal"
+      isInvalid={invalid}
+      isDisabled={saving}
+      aria-label={`${assessment.title} score for ${studentName}, out of ${assessment.maxPoints}`}
+      className="react-aria-TextField grid-score"
+    >
+      <Input />
+      <FieldError>0–{assessment.maxPoints}</FieldError>
+    </TextField>
   );
 }

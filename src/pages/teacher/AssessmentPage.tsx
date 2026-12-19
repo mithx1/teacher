@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button, FieldError, Input, Label, TextArea, TextField } from 'react-aria-components';
 import { Link, useParams } from 'react-router';
-import { releaseProductionAssessment, saveProductionScore } from '../../api/production';
+import { releaseProductionAssessment } from '../../api/production';
 import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
 import { classStudents, formatDate, fullName, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
@@ -9,10 +9,12 @@ import { scoreKey, type Assessment, type Score, type Student } from '../../data/
 import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
+import { useSaveScore } from './useSaveScore';
 
 export function AssessmentPage() {
   const { classId = '', assessmentId = '' } = useParams();
   const { state, dispatch, productionMode, productionSession } = useStore();
+  const saveScore = useSaveScore();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const cls = getTeacherClass(state, classId);
@@ -84,25 +86,7 @@ export function AssessmentPage() {
             onSave={async (points, comment) => {
               setError('');
               try {
-                if (productionMode && productionSession) {
-                  const saved = await saveProductionScore(productionSession, {
-                    assessmentId: assessment.id,
-                    studentUserId: s.id,
-                    points,
-                    comment,
-                    note: 'Updated during teacher pilot.',
-                  });
-                  dispatch({
-                    type: 'setScore',
-                    assessmentId: assessment.id,
-                    studentId: s.id,
-                    points: saved.points,
-                    comment: saved.comment,
-                    serverState: saved,
-                  });
-                } else {
-                  dispatch({ type: 'setScore', assessmentId: assessment.id, studentId: s.id, points, comment });
-                }
+                await saveScore(assessment.id, s.id, points, comment);
                 setStatus(`Saved for ${fullName(s)}.`);
               } catch (caught) {
                 setError(errorMessage(caught));

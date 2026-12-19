@@ -40,6 +40,12 @@ describe('routes render', () => {
     expect(html).toContain('<h1');
   });
 
+  it('opens the class page on the editable student-by-assessment grid', async () => {
+    const html = await render('/teacher/classes/math9-rizal');
+    expect(html).toContain('aria-label="Quiz 1: Quadratic equations score for');
+    expect(html).toContain('By category');
+  });
+
   it('shows recovery UI after a route render fails', () => {
     const boundary = new RouteErrorBoundary({ children: null });
     boundary.state = RouteErrorBoundary.getDerivedStateFromError();
