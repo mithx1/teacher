@@ -194,7 +194,7 @@ developer machine. Run from the repository root:
 npm exec supabase -- login
 npm exec supabase -- link --project-ref ofdrevkaeknecspfhhka
 npm exec supabase -- db push --remote
-npm exec supabase -- functions deploy --project-ref ofdrevkaeknecspfhhka
+npm exec supabase -- functions deploy --remote=ofdrevkaeknecspfhhka
 ```
 
 Apply the migrations before deploying the Edge Functions. The functions cannot
