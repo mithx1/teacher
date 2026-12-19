@@ -1,12 +1,11 @@
+import { TEMPLATES } from '../grading/templates';
 import type { DemoState } from './types';
 
 const roles = new Set(['teacher', 'student', 'principal']);
 const attendanceStatuses = new Set(['present', 'tardy', 'absent']);
-const schemeCategories: Record<string, string[]> = {
-  'deped-jhs-math-sci': ['ww', 'pt', 'qa'],
-  'deped-jhs-lang': ['ww', 'pt', 'qa'],
-  'deped-jhs-mapeh-tle': ['ww', 'pt', 'qa'],
-};
+const schemeCategories: Record<string, string[]> = Object.fromEntries(
+  TEMPLATES.map((scheme) => [scheme.id, scheme.categories.map((category) => category.id)]),
+);
 const referralStages = new Set([
   'reported',
   'principal_review',

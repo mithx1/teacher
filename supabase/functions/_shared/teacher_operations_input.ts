@@ -127,12 +127,8 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
         isText(input.section, 160) &&
         typeof input.schoolYear === 'string' &&
         /^20\d{2}\s*[–-]\s*20\d{2}$/.test(input.schoolYear) &&
-        typeof input.schemeId === 'string' &&
-        [
-          'deped-jhs-math-sci',
-          'deped-jhs-lang',
-          'deped-jhs-mapeh-tle',
-        ].includes(input.schemeId) &&
+        // The database checks the scheme id; keep the list there only.
+        isText(input.schemeId, 80) &&
         (input.autoRelease === undefined || typeof input.autoRelease === 'boolean')
       );
     case 'addStudents':

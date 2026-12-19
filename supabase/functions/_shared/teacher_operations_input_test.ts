@@ -64,7 +64,7 @@ Deno.test('rejects malformed and unbounded fields', () => {
       subject: 'Math 9',
       section: 'Rizal',
       schoolYear: '2026–2027',
-      schemeId: 'unknown-scheme',
+      schemeId: '',
     }),
     'expected grading scheme validation',
   );

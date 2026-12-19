@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(46);
 
 insert into app_users (id, email, display_name)
 values
@@ -285,6 +285,19 @@ select throws_ok(
   $$,
   '22023', 'operation_target_mismatch',
   'a class operation cannot be reused in another authorized workspace'
+);
+
+select throws_ok(
+  $$
+    select create_teacher_class(
+      '10000000-0000-4000-8000-000000000101',
+      '10000000-0000-4000-8000-000000000301',
+      'Math 9', 'Rizal', '2026–2027', 'unknown-scheme', false,
+      '10000000-0000-4000-8000-000000000404'
+    )
+  $$,
+  '22023', 'invalid_class_input',
+  'an unknown grading scheme is rejected'
 );
 
 insert into operation_results
