@@ -69,6 +69,8 @@ pilot, not a public production gradebook service:
 
 - use test information only, not real student names, grades, attendance, or
   behavior records;
+- roster emails must use `example.com`, `example.net`, `example.org`, or a
+  domain ending in `.test`, `.invalid`, or `.example`;
 - email confirmation is turned off during the synthetic-data pilot
   ([ADR-019](docs/adr/0019-pilot-signup-without-email-confirmation.md)), so a
   new account is signed in right away;

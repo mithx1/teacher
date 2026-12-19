@@ -46,6 +46,7 @@ export function RosterPage() {
   const results = validateRoster(
     filled.map((r) => ({ ...r, line: rows.indexOf(r) + 1 })),
     students.map((s) => s.email),
+    productionMode,
   );
   const checked = new Map(results.map((result, i) => [filled[i].id, result]));
   const valid = results.filter((r) => r.errors.length === 0);
@@ -135,6 +136,9 @@ export function RosterPage() {
           Type students into the table. Press Enter or <strong>Add row</strong> for another row. Nothing is saved until
           you press <strong>Add students</strong>.
         </p>
+        {productionMode && (
+          <p>Use invented names and test email domains: example.com, example.net, example.org, or domains ending in .test, .invalid, or .example.</p>
+        )}
         {/* Enter in any cell submits this form, which adds a row; saving is a separate button. */}
         {/* noValidate: the browser's email check would block adding rows; validateRoster reports problems instead. */}
         <form noValidate onSubmit={(event) => { event.preventDefault(); addRow(); }}>

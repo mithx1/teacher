@@ -13,6 +13,7 @@ export interface RosterRow {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TEST_EMAIL = /^[^\s@]+@(?:example\.(?:com|net|org)|(?:[^.\s@]+\.)+(?:test|invalid|example))$/i;
 export const MAX_ROSTER_ROWS = 100;
 const MAX_NAME_LENGTH = 80; // matches the database limit
 
@@ -74,7 +75,7 @@ export function parseRoster(text: string, existingEmails: string[]): RosterRow[]
 }
 
 /** Checks rows entered by hand or parsed from a paste. `line` is shown in duplicate messages. */
-export function validateRoster(input: Omit<RosterRow, 'errors'>[], existingEmails: string[]): RosterRow[] {
+export function validateRoster(input: Omit<RosterRow, 'errors'>[], existingEmails: string[], syntheticOnly = false): RosterRow[] {
   const existing = new Set(existingEmails.map((e) => e.toLowerCase()));
   const seen = new Map<string, number>();
   return input.map((row, index) => {
@@ -90,6 +91,7 @@ export function validateRoster(input: Omit<RosterRow, 'errors'>[], existingEmail
     }
     if (!email) errors.push('Missing email');
     else if (!EMAIL.test(email)) errors.push('Email looks invalid');
+    else if (syntheticOnly && !TEST_EMAIL.test(email)) errors.push('Use a reserved test email domain');
     const lower = email.toLowerCase();
     if (email && existing.has(lower)) errors.push('Already on this roster');
     if (email && seen.has(lower)) errors.push(`Duplicate of row ${seen.get(lower)}`);

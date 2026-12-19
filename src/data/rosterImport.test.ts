@@ -99,6 +99,23 @@ describe('parseRoster', () => {
 });
 
 describe('validateRoster', () => {
+  it('restricts pilot roster emails to reserved test domains', () => {
+    const emails = [
+      'a@example.com', 'b@EXAMPLE.NET', 'c@example.org', 'd@school.test',
+      'e@school.example.invalid', 'f@school.example', 'g@gmail.com',
+      'h@notexample.com', 'i@school.test.com', 'j@test',
+    ];
+    const rows = validateRoster(
+      emails.map((email, index) => ({ line: index + 1, firstName: 'Test', lastName: 'Student', email })),
+      [],
+      true,
+    );
+    expect(rows.map((row) => row.errors.length === 0)).toEqual([
+      true, true, true, true, true, true, false, false, false, false,
+    ]);
+    expect(validateRoster([{ line: 1, firstName: 'Test', lastName: 'Student', email: 'g@gmail.com' }], [])[0].errors).toEqual([]);
+  });
+
   it('trims typed rows and reports duplicates by table row number', () => {
     const rows = validateRoster(
       [
