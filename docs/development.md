@@ -33,7 +33,7 @@ npm run build
 Backend checks used by CI:
 
 ```sh
-deno test supabase/functions/_shared/*_test.ts
+deno test supabase/functions/
 deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts
 npm run db:start
 npm run db:test
