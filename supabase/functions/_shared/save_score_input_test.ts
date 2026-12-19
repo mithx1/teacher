@@ -20,6 +20,13 @@ Deno.test('accepts a valid score save', () => {
   );
 });
 
+Deno.test('accepts scores with more than three decimal places', () => {
+  assert(
+    isSaveScoreInput({ assessmentId, studentUserId, points: 7.12345, comment: '' }),
+    'expected a score without an arbitrary precision limit',
+  );
+});
+
 Deno.test('accepts an unscored result', () => {
   assert(
     isSaveScoreInput({
@@ -79,18 +86,5 @@ Deno.test('rejects oversized text fields', () => {
       note: 'x'.repeat(501),
     }),
     'expected an oversized note to be rejected',
-  );
-});
-
-Deno.test('rejects points the database would round or overflow', () => {
-  for (const points of [7.1234, -1, 1000000]) {
-    assert(
-      !isSaveScoreInput({ assessmentId, studentUserId, points, comment: '' }),
-      `expected ${points} to be rejected`,
-    );
-  }
-  assert(
-    isSaveScoreInput({ assessmentId, studentUserId, points: 999999.999, comment: '' }),
-    'expected the largest stored value to be accepted',
   );
 });

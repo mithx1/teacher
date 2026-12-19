@@ -24,7 +24,6 @@ import { Badge, ClassNav, PageHeading, PeriodSelect, Status, usePageTitle } from
 import { classStudents, currentPeriodId, formatDate, fullName, getTeacherClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { scoreKey } from '../../data/types';
-import { MAX_POINTS, parsePoints } from '../../data/points';
 import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
@@ -287,11 +286,8 @@ function AddAssessment({
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [max, setMax] = useState('');
-  const maxPoints = parsePoints(max, MAX_POINTS);
-  const maxNumber = typeof maxPoints === 'number' ? maxPoints : 0;
-  const maxError = max.trim() !== '' && maxNumber <= 0
-    ? 'Enter a number above 0, with at most 3 decimals'
-    : undefined;
+  const maxNumber = Number(max);
+  const maxError = max !== '' && (!Number.isFinite(maxNumber) || maxNumber <= 0) ? 'Enter a number above 0' : undefined;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const operationId = useRef(crypto.randomUUID());
@@ -305,7 +301,7 @@ function AddAssessment({
             <Form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!title.trim() || maxError || max.trim() === '' || busy) return;
+                if (!title.trim() || maxError || max === '' || busy) return;
                 setBusy(true);
                 setError('');
                 try {
@@ -372,9 +368,8 @@ function GridScoreCell({
 }) {
   const [points, setPoints] = useState(score?.points?.toString() ?? '');
   const [saving, setSaving] = useState(false);
-  const result = parsePoints(points, assessment.maxPoints);
-  const invalid = result === 'invalid';
-  const parsed = invalid ? null : result;
+  const parsed = points.trim() === '' ? null : Number(points);
+  const invalid = parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > assessment.maxPoints);
 
   return (
     <TextField
@@ -399,7 +394,7 @@ function GridScoreCell({
       className="react-aria-TextField grid-score"
     >
       <Input />
-      <FieldError>0–{assessment.maxPoints}, up to 3 decimals</FieldError>
+      <FieldError>0–{assessment.maxPoints}</FieldError>
     </TextField>
   );
 }
