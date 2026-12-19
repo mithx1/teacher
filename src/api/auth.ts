@@ -286,14 +286,11 @@ export function handleConfirmationRedirect(): void {
 
 export async function refreshAuthSession(session: AuthSession): Promise<AuthSession> {
   if (session.expiresAt - Date.now() > 60_000) return session;
-  const inFlight =
-    refreshInFlight?.refreshToken === session.refreshToken
-      ? refreshInFlight.promise
-      : refreshRemoteSession(session);
-  refreshInFlight ??= { refreshToken: session.refreshToken, promise: inFlight };
-  if (refreshInFlight.refreshToken !== session.refreshToken) {
-    refreshInFlight = { refreshToken: session.refreshToken, promise: inFlight };
+  // Callers holding the same refresh token share one request; a rotated token is single-use.
+  if (refreshInFlight?.refreshToken !== session.refreshToken) {
+    refreshInFlight = { refreshToken: session.refreshToken, promise: refreshRemoteSession(session) };
   }
+  const inFlight = refreshInFlight.promise;
   try {
     const refreshed = await inFlight;
     session.accessToken = refreshed.accessToken;

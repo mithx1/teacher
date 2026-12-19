@@ -24,6 +24,7 @@ import { useStore } from '../../data/store';
 import { scoreKey } from '../../data/types';
 import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
+import { errorMessage } from '../../api/http';
 
 export function ClassPage() {
   const { classId = '' } = useParams();
@@ -287,6 +288,3 @@ function AddAssessment({
     </DialogTrigger>
   );
 }
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'The change could not be saved.';

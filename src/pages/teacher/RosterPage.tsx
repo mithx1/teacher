@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Input, Label, Text, TextArea, TextField } from 'react-aria-components';
 import { useParams } from 'react-router';
+import { errorMessage } from '../../api/http';
 import { addProductionStudents } from '../../api/production';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
 import { MAX_ROSTER_ROWS, parseRoster, validateRoster } from '../../data/rosterImport';
@@ -85,7 +86,7 @@ export function RosterPage() {
         return left.length ? left : [blankRow()];
       });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The students could not be added.');
+      setError(errorMessage(caught));
     } finally {
       setSaving(false);
     }

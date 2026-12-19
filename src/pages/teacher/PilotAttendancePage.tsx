@@ -15,6 +15,7 @@ import { classStudents, fullName, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import type { AttendanceStatus } from '../../data/types';
 import { NotFound } from '../NotFound';
+import { errorMessage } from '../../api/http';
 
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const labels: Record<AttendanceStatus, string> = { present: 'Present', tardy: 'Tardy', absent: 'Absent' };
@@ -22,7 +23,6 @@ const localDate = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
-const message = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 
 export function PilotAttendancePage() {
   const { classId = '' } = useParams();
@@ -58,7 +58,7 @@ export function PilotAttendancePage() {
     }).catch((caught: unknown) => {
       if (active) {
         setData(null);
-        setError(message(caught));
+        setError(errorMessage(caught));
       }
     }).finally(() => {
       if (active) setLoading(false);
@@ -98,7 +98,7 @@ export function PilotAttendancePage() {
         setError('The change was saved, but attendance could not be reloaded. Refresh the page to check it.');
       }
     } catch (caught) {
-      setError(message(caught));
+      setError(errorMessage(caught));
     } finally {
       setBusy(false);
     }

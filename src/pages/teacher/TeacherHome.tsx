@@ -16,6 +16,7 @@ import { createProductionClass } from '../../api/production';
 import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
 import { useStore } from '../../data/store';
 import { getTemplate, TEMPLATES } from '../../grading/templates';
+import { errorMessage } from '../../api/http';
 
 export function TeacherHome() {
   usePageTitle('My classes');
@@ -217,6 +218,3 @@ function AddClass({
     </DialogTrigger>
   );
 }
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'The class could not be added.';

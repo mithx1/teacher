@@ -17,6 +17,7 @@ import { attendanceKey, scoreKey } from './types';
 import type { AttendanceStatus } from './types';
 export { isValidDemoState } from './demoStateValidation';
 import { isValidDemoState } from './demoStateValidation';
+import { errorMessage } from '../api/http';
 
 const STORAGE_KEY = 'gradebook-demo-v3';
 
@@ -464,6 +465,3 @@ export function useStore() {
   if (!ctx) throw new Error('useStore must be used inside StoreProvider');
   return ctx;
 }
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'The database could not save your changes.';

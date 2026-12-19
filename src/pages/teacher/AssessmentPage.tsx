@@ -8,6 +8,7 @@ import { useStore } from '../../data/store';
 import { scoreKey, type Assessment, type Score, type Student } from '../../data/types';
 import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
+import { errorMessage } from '../../api/http';
 
 export function AssessmentPage() {
   const { classId = '', assessmentId = '' } = useParams();
@@ -188,6 +189,3 @@ function ScoreRow({
     </li>
   );
 }
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'The score could not be saved.';

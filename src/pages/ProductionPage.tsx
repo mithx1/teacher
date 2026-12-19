@@ -18,6 +18,7 @@ import {
   type ProductionProfile,
 } from '../api/production';
 import { useStore } from '../data/store';
+import { errorMessage } from '../api/http';
 
 export function ProductionPage() {
   usePageTitle('Sign in');
@@ -291,6 +292,3 @@ function SignInForm({
     </>
   );
 }
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'Something went wrong.';
