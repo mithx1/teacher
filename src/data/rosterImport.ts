@@ -14,6 +14,7 @@ export interface RosterRow {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_ROSTER_ROWS = 100;
+const MAX_NAME_LENGTH = 80; // matches the database limit
 
 function splitLine(line: string): string[] {
   if (line.includes('\t')) return line.split('\t').map((c) => c.trim());
@@ -84,6 +85,9 @@ export function validateRoster(input: Omit<RosterRow, 'errors'>[], existingEmail
     const errors: string[] = [];
     if (!firstName) errors.push('Missing first name');
     if (!lastName) errors.push('Missing last name');
+    if ([firstName, middleName, lastName].some((name) => name.length > MAX_NAME_LENGTH)) {
+      errors.push(`Names can be at most ${MAX_NAME_LENGTH} characters`);
+    }
     if (!email) errors.push('Missing email');
     else if (!EMAIL.test(email)) errors.push('Email looks invalid');
     const lower = email.toLowerCase();

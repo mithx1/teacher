@@ -130,6 +130,18 @@ async function request<T>(
       if (error?.error === 'attendance_schedule_duplicate') {
         throw new Error('A period already starts at that time on this day.');
       }
+      if (error?.error === 'student_email_not_available') {
+        throw new Error('One of these emails is already used outside this workspace. Remove that row and try again.');
+      }
+      if (error?.error === 'invalid_student_input') {
+        throw new Error('A roster row has a missing or too-long name, or an invalid email. Check the rows and try again.');
+      }
+      if (error?.error === 'score_save_rejected') {
+        throw new Error('The score was not saved. Check that it is within range and the student is still enrolled.');
+      }
+      if (error?.error === 'teacher_operation_rejected') {
+        throw new Error('The change was not accepted. Check the details and try again.');
+      }
       throw new Error(error?.error ?? `Request failed with status ${response.status}.`);
     }
     try {

@@ -45,6 +45,11 @@ describe('parseRoster', () => {
     ]);
   });
 
+  it('flags names longer than the database allows', () => {
+    const [row] = parseRoster(`${'A'.repeat(81)}\tDela Cruz\tjuan@example.com`, []);
+    expect(row.errors).toContain('Names can be at most 80 characters');
+  });
+
   it('ignores blank lines', () => {
     expect(parseRoster('\n\nJuan\tDela Cruz\tjuan@example.com\n\n', [])).toHaveLength(1);
   });

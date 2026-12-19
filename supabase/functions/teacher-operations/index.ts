@@ -141,6 +141,12 @@ Deno.serve(async (request) => {
       if (detail.includes('class_schedules_class_id_weekday_starts_at_key')) {
         return json({ error: 'attendance_schedule_duplicate' }, { status: 409, headers });
       }
+      if (detail.includes('student_email_not_available')) {
+        return json({ error: 'student_email_not_available' }, { status: 409, headers });
+      }
+      if (detail.includes('invalid_student_input')) {
+        return json({ error: 'invalid_student_input' }, { status: 422, headers });
+      }
       if (detail.includes('forbidden')) {
         return json({ error: 'teacher_operation_forbidden' }, { status: 403, headers });
       }
