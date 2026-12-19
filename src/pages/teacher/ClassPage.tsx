@@ -45,6 +45,8 @@ export function ClassPage() {
   const scheme = getTemplate(cls.schemeId);
   const assessments = periodAssessments(state, cls.id, periodId);
   const students = classStudents(state, cls);
+  // Newest first so a just-added assignment is the first column of the grid.
+  const newestFirst = [...assessments].reverse();
   const periodName = cls.periods.find((p) => p.id === periodId)?.name ?? '';
 
   return (
@@ -125,7 +127,7 @@ export function ClassPage() {
                 <thead>
                   <tr>
                     <th scope="col">Student</th>
-                    {assessments.map((a) => (
+                    {newestFirst.map((a) => (
                       <th scope="col" key={a.id}>
                         <Link to={`/teacher/classes/${cls.id}/assessments/${a.id}`}>{a.title}</Link>
                         <div className="muted small-text">
@@ -142,7 +144,7 @@ export function ClassPage() {
                         {s.lastName}, {s.firstName}
                         {s.status === 'invited' && <span className="muted small-text"> (invited)</span>}
                       </th>
-                      {assessments.map((a) => (
+                      {newestFirst.map((a) => (
                         <td key={a.id}>
                           <GridScoreCell
                             assessment={a}
