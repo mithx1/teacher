@@ -157,17 +157,18 @@ example `https://gradebook.example,https://preview.gradebook.example`. Do not
 add paths or trailing slashes. CORS is not authorization; bearer-token and
 database checks remain required.
 
-### Deploy migrations from GitHub Actions
+### Deploy migrations and Edge Functions from GitHub Actions
 
 The `main` workflow runs frontend, Edge Function, local database, and build
-checks first. It then links the hosted project and applies pending migrations;
-the GitHub Pages deployment waits for that job to succeed. Pull requests never
+checks first. It then links the hosted project, applies pending migrations, and
+deploys all Edge Functions so they always match the schema; the GitHub Pages deployment waits for that job to succeed. Pull requests never
 receive the hosted database credentials.
 
 In the repository's **Settings → Secrets and variables → Actions**, configure:
 
 - Secret `SUPABASE_ACCESS_TOKEN`: a Supabase personal access token scoped to
-  this project with the permissions required to link it and deploy migrations.
+  this project with the permissions required to link it, deploy migrations and
+  deploy Edge Functions.
 - Secret `SUPABASE_DB_PASSWORD`: the database password for the hosted project.
 - Variable `SUPABASE_PROJECT_ID`: the project's reference, currently
   `ofdrevkaeknecspfhhka`.
@@ -193,10 +194,7 @@ developer machine. Run from the repository root:
 npm exec supabase -- login
 npm exec supabase -- link --project-ref ofdrevkaeknecspfhhka
 npm exec supabase -- db push --remote
-npm exec supabase -- functions deploy me --project-ref ofdrevkaeknecspfhhka
-npm exec supabase -- functions deploy workspaces --project-ref ofdrevkaeknecspfhhka
-npm exec supabase -- functions deploy save-score --project-ref ofdrevkaeknecspfhhka
-npm exec supabase -- functions deploy teacher-operations --project-ref ofdrevkaeknecspfhhka
+npm exec supabase -- functions deploy --project-ref ofdrevkaeknecspfhhka
 ```
 
 Apply the migrations before deploying the Edge Functions. The functions cannot
