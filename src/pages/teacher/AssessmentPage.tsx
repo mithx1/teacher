@@ -6,6 +6,7 @@ import { Badge, PageHeading, Status, usePageTitle } from '../../components/commo
 import { classStudents, formatDate, fullName, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { scoreKey, type Assessment, type Score, type Student } from '../../data/types';
+import { parsePoints } from '../../data/points';
 import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
@@ -114,11 +115,11 @@ function ScoreRow({
   const [comment, setComment] = useState(score?.comment ?? '');
   const [saving, setSaving] = useState(false);
   const saveInFlight = useRef(false);
-  const parsed = points.trim() === '' ? null : Number(points);
-  const error =
-    parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > assessment.maxPoints)
-      ? `Enter a number from 0 to ${assessment.maxPoints}`
-      : undefined;
+  const result = parsePoints(points, assessment.maxPoints);
+  const parsed = result === 'invalid' ? null : result;
+  const error = result === 'invalid'
+    ? `Enter a number from 0 to ${assessment.maxPoints}, with at most 3 decimals`
+    : undefined;
 
   const commit = async () => {
     if (error || saveInFlight.current) return;

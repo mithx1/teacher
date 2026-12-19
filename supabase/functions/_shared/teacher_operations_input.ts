@@ -89,6 +89,11 @@ export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
+// Points columns are numeric(9, 3): at most 3 decimals, below 1,000,000.
+export const isPoints = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1000000 &&
+  Number(value.toFixed(3)) === value;
+
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 
@@ -146,10 +151,8 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
         isUuid(input.periodId) &&
         isText(input.title, 200) &&
         ['ww', 'pt', 'qa'].includes(input.categoryId as string) &&
-        typeof input.maxPoints === 'number' &&
-        Number.isFinite(input.maxPoints) &&
-        input.maxPoints > 0 &&
-        input.maxPoints <= 1000000
+        isPoints(input.maxPoints) &&
+        input.maxPoints > 0
       );
     case 'releaseAssessment':
       return isUuid(input.assessmentId);

@@ -81,3 +81,16 @@ Deno.test('rejects oversized text fields', () => {
     'expected an oversized note to be rejected',
   );
 });
+
+Deno.test('rejects points the database would round or overflow', () => {
+  for (const points of [7.1234, -1, 1000000]) {
+    assert(
+      !isSaveScoreInput({ assessmentId, studentUserId, points, comment: '' }),
+      `expected ${points} to be rejected`,
+    );
+  }
+  assert(
+    isSaveScoreInput({ assessmentId, studentUserId, points: 999999.999, comment: '' }),
+    'expected the largest stored value to be accepted',
+  );
+});
