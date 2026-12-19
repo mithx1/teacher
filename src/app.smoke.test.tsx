@@ -40,7 +40,7 @@ describe('routes render', () => {
     expect(html).toContain('<h1');
   });
 
-  it('opens the class page on the editable student-by-assessment grid', async () => {
+  it('opens the class page on the editable student-by-assignment grid', async () => {
     const html = await render('/teacher/classes/math9-rizal');
     expect(html).toContain('aria-label="Quiz 1: Quadratic equations score for');
     expect(html).toContain('By category');
@@ -93,7 +93,7 @@ describe('routes render', () => {
     expect(html).toContain('Quiz 1: Quadratic equations');
     expect(html).not.toContain('Seatwork 1');
     expect(html).not.toContain('Quarterly exam');
-    expect(html).toContain('Based on <!-- -->3<!-- --> scored assessments out of <!-- -->6<!-- --> created.');
+    expect(html).toContain('Based on <!-- -->3<!-- --> scored assignments out of <!-- -->6<!-- --> created.');
     expect(html).toContain('Updated');
     expect(html).toContain('New');
     expect(html).toContain('Re-checked item 7');

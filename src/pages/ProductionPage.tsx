@@ -126,7 +126,7 @@ export function ProductionPage() {
       ) : (
         <section className="card">
           <h2>Your teacher workspace is ready</h2>
-          <p>Create classes, add synthetic students, create assessments, and save scores.</p>
+          <p>Create classes, add synthetic students, create assignments, and save scores.</p>
           <p className="warning">Do not enter real student information during this pilot.</p>
           <Link to="/teacher" className="react-aria-Button primary">
             Open my classes
@@ -197,7 +197,7 @@ function SignInForm({
 
   return (
     <>
-      <PageHeading sub="Your classes, roster, assessments and grades.">
+      <PageHeading sub="Your classes, roster, assignments and grades.">
         {recover ? 'Reset your password' : 'Sign in to Gradebook'}
       </PageHeading>
       <form className="card production-form" onSubmit={submit}>

@@ -90,7 +90,7 @@ export function TeacherHome() {
                 {c.studentIds.length} students · {getTemplate(c.schemeId).name}
               </p>
               <p>
-                {c.autoRelease ? 'Scores are released automatically' : 'You release scores per assessment'}
+                {c.autoRelease ? 'Scores are released automatically' : 'You release scores per assignment'}
               </p>
               {c.schedules.length > 0 && (
                 <p className="muted small-text">
@@ -106,7 +106,7 @@ export function TeacherHome() {
               {drafts > 0 && (
                 <p>
                   <Badge tone="warn">
-                    {drafts} unreleased {drafts === 1 ? 'assessment' : 'assessments'}
+                    {drafts} unreleased {drafts === 1 ? 'assignment' : 'assignments'}
                   </Badge>
                 </p>
               )}

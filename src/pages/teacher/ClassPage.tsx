@@ -78,14 +78,14 @@ export function ClassPage() {
       <p className="muted small-text">
         {cls.autoRelease
           ? 'Scores become visible to students as soon as you save them.'
-          : 'Scores stay as drafts until you release each assessment.'}
+          : 'Scores stay as drafts until you release each assignment.'}
       </p>
       {error && <p className="error-text" role="alert">{error}</p>}
       <Status message={status} />
 
       <section aria-labelledby="assessments-h">
         <div className="section-head">
-          <h2 id="assessments-h">Assessments · {periodName}</h2>
+          <h2 id="assessments-h">Assignments · {periodName}</h2>
           <AddAssessment
             categories={scheme.categories}
             onAdd={async (title, categoryId, maxPoints, operationId) => {
@@ -118,7 +118,7 @@ export function ClassPage() {
         </RadioGroup>
         {view === 'students' ? (
           assessments.length === 0 ? (
-            <p className="muted">No assessments yet.</p>
+            <p className="muted">No assignments yet.</p>
           ) : (
             <div className="table-scroll" role="region" aria-label={`Scores by student · ${periodName}`} tabIndex={0}>
               <table>
@@ -175,7 +175,7 @@ export function ClassPage() {
                 {cat.name} <span className="muted">({cat.weight}%)</span>
               </h3>
               {list.length === 0 ? (
-                <p className="muted">No assessments yet.</p>
+                <p className="muted">No assignments yet.</p>
               ) : (
                 <ul className="assessment-list">
                   {list.map((a) => {
@@ -292,7 +292,7 @@ function AddAssessment({
 
   return (
     <DialogTrigger>
-      <Button className="react-aria-Button primary">Add assessment</Button>
+      <Button className="react-aria-Button primary">Add assignment</Button>
       <Modal isDismissable>
         <Dialog>
           {({ close }) => (
@@ -315,7 +315,7 @@ function AddAssessment({
                 }
               }}
             >
-              <Heading slot="title">Add assessment</Heading>
+              <Heading slot="title">Add assignment</Heading>
               <TextField isRequired value={title} onChange={setTitle} autoFocus>
                 <Label>Title</Label>
                 <Input />
@@ -377,7 +377,7 @@ function GridScoreCell({
         if (invalid || saving || parsed === (score?.points ?? null)) return;
         setSaving(true);
         try {
-          // The grid edits points only; keep any comment written on the assessment page.
+          // The grid edits points only; keep any comment written on the assignment page.
           await onSave(parsed, score?.comment ?? '');
         } catch {
           setPoints(score?.points?.toString() ?? '');

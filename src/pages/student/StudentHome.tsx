@@ -35,7 +35,7 @@ export function StudentHome() {
                 <p>
                   {view.releasedCount === 0
                     ? 'No grades released yet.'
-                    : 'Released assessments have not been scored yet.'}
+                    : 'Released assignments have not been scored yet.'}
                 </p>
               ) : (
                 <p className="grade-line">
@@ -44,7 +44,7 @@ export function StudentHome() {
                 </p>
               )}
               <p className="muted small-text">
-                Based on {view.breakdown.countedAssessments} scored assessments out of {view.totalCount} created
+                Based on {view.breakdown.countedAssessments} scored assignments out of {view.totalCount} created
               </p>
               {view.newCount > 0 && <Badge tone="new">{view.newCount} new</Badge>}
             </li>

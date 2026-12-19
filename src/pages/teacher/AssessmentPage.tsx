@@ -19,7 +19,7 @@ export function AssessmentPage() {
   const [error, setError] = useState('');
   const cls = getTeacherClass(state, classId);
   const assessment = state.assessments.find((a) => a.id === assessmentId && a.classId === classId);
-  usePageTitle(assessment?.title ?? 'Assessment');
+  usePageTitle(assessment?.title ?? 'Assignment');
   if (!cls || !assessment) return <NotFound />;
 
   const category = getTemplate(cls.schemeId).categories.find((c) => c.id === assessment.categoryId);
@@ -45,7 +45,7 @@ export function AssessmentPage() {
             <p>
               <Badge tone="draft">Draft</Badge>{' '}
               {cls.autoRelease
-                ? 'This class releases scores automatically, so saving a score releases this assessment.'
+                ? 'This class releases scores automatically, so saving a score releases this assignment.'
                 : "Students can't see these scores until you release them."}
             </p>
             {!cls.autoRelease && (

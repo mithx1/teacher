@@ -55,7 +55,7 @@ function StudentClass({ studentId }: { studentId: string }) {
           <p>
             {view.releasedCount === 0
               ? `No grades released yet for ${periodName}.`
-              : 'Released assessments have not been scored yet.'}
+              : 'Released assignments have not been scored yet.'}
           </p>
         ) : (
           <>
@@ -68,11 +68,11 @@ function StudentClass({ studentId }: { studentId: string }) {
               {breakdown.passed === false && <> · below the passing grade of {scheme.passingGrade}</>}
             </p>
             <p className="muted">
-              Based on {breakdown.countedAssessments} scored assessments out of {view.totalCount} created.
+              Based on {breakdown.countedAssessments} scored assignments out of {view.totalCount} created.
               {releasedWithoutScore > 0 && (
-                <> {releasedWithoutScore} released {releasedWithoutScore === 1 ? 'assessment has' : 'assessments have'} no score yet.</>
+                <> {releasedWithoutScore} released {releasedWithoutScore === 1 ? 'assignment has' : 'assignments have'} no score yet.</>
               )}
-              {unreleasedCount > 0 && <> {unreleasedCount} {unreleasedCount === 1 ? 'assessment is' : 'assessments are'} not released yet.</>}
+              {unreleasedCount > 0 && <> {unreleasedCount} {unreleasedCount === 1 ? 'assignment is' : 'assignments are'} not released yet.</>}
             </p>
             <details>
               <summary>How is this calculated?</summary>
