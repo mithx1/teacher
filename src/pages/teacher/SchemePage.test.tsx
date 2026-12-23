@@ -17,6 +17,30 @@ afterEach(() => {
 });
 
 describe('grading scheme page', () => {
+  it('labels each category weight distinctly in the editor', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    state = createDemoState();
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () => root.render(
+      <MemoryRouter initialEntries={['/teacher/classes/math9-rizal/scheme']}>
+        <Routes>
+          <Route path="/teacher/classes/:classId/scheme" element={<SchemePage />} />
+        </Routes>
+      </MemoryRouter>,
+    ));
+    const edit = [...container.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Change grading scheme');
+    expect(edit).toBeDefined();
+    await act(async () => edit!.click());
+
+    expect(container.querySelector('label[for="category-weight-ww"]')?.textContent)
+      .toBe('Weight (%) for category 1');
+    expect(container.querySelector('label[for="category-weight-pt"]')?.textContent)
+      .toBe('Weight (%) for category 2');
+    await act(async () => root.unmount());
+  });
+
   it('handles a class appearing and disappearing after workspace loads', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     state = createDemoState();

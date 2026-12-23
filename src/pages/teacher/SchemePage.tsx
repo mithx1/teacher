@@ -114,36 +114,42 @@ function SchemeDetails({ cls }: { cls: ClassRoom }) {
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
             />
           </div>
-          <fieldset>
+          <fieldset className="scheme-categories">
             <legend>Categories</legend>
             {draft.categories.map((category, index) => (
-              <div className="field" key={category.id}>
-                <label htmlFor={`category-name-${category.id}`}>Category {index + 1}</label>
-                <input
-                  id={`category-name-${category.id}`}
-                  value={category.name}
-                  onChange={(event) => setDraft({
-                    ...draft,
-                    categories: draft.categories.map((item) =>
-                      item.id === category.id ? { ...item, name: event.target.value } : item
-                    ),
-                  })}
-                />
-                <label htmlFor={`category-weight-${category.id}`}>Weight (%)</label>
-                <input
-                  id={`category-weight-${category.id}`}
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={category.weight}
-                  onChange={(event) => setDraft({
-                    ...draft,
-                    categories: draft.categories.map((item) =>
-                      item.id === category.id ? { ...item, weight: Number(event.target.value) } : item
-                    ),
-                  })}
-                />
+              <div className="scheme-category-row" key={category.id}>
+                <div className="field">
+                  <label htmlFor={`category-name-${category.id}`}>Category {index + 1}</label>
+                  <input
+                    id={`category-name-${category.id}`}
+                    value={category.name}
+                    onChange={(event) => setDraft({
+                      ...draft,
+                      categories: draft.categories.map((item) =>
+                        item.id === category.id ? { ...item, name: event.target.value } : item
+                      ),
+                    })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`category-weight-${category.id}`}>
+                    Weight (%)<span className="sr-only"> for category {index + 1}</span>
+                  </label>
+                  <input
+                    id={`category-weight-${category.id}`}
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={category.weight}
+                    onChange={(event) => setDraft({
+                      ...draft,
+                      categories: draft.categories.map((item) =>
+                        item.id === category.id ? { ...item, weight: Number(event.target.value) } : item
+                      ),
+                    })}
+                  />
+                </div>
               </div>
             ))}
           </fieldset>
