@@ -6,6 +6,7 @@ import {
   type AuthSession,
 } from '../api/auth';
 import {
+  loadProductionProfile,
   loadProductionWorkspaces,
   loadTeacherWorkspace,
   teacherWorkspaceToState,
@@ -320,10 +321,11 @@ const StoreContext = createContext<{
   productionSession: AuthSession | null;
   reloadProduction: () => Promise<boolean>;
   storageError: boolean;
-  databaseStatus: 'off' | 'loading' | 'choose' | 'saved' | 'error';
+  databaseStatus: 'off' | 'loading' | 'choose' | 'saved' | 'admin' | 'error';
   databaseError: string;
   databaseWorkspaces: ProductionWorkspace[];
   databaseWorkspaceId: string;
+  schoolAdmin: boolean;
   chooseDatabaseWorkspace: (workspaceId: string) => void;
 } | null>(null);
 
@@ -356,11 +358,12 @@ export function StoreProvider({
   const [workspaceId, setWorkspaceId] = useState('');
   const [workspaces, setWorkspaces] = useState<ProductionWorkspace[]>([]);
   const [databaseStatus, setDatabaseStatus] = useState<
-    'off' | 'loading' | 'choose' | 'saved' | 'error'
+    'off' | 'loading' | 'choose' | 'saved' | 'admin' | 'error'
   >(
     session ? 'loading' : 'off',
   );
   const [databaseError, setDatabaseError] = useState('');
+  const [schoolAdmin, setSchoolAdmin] = useState(false);
   const connectionRevision = useRef(0);
   const usingProductionData = useRef(Boolean(session));
 
@@ -388,6 +391,7 @@ export function StoreProvider({
     setWorkspaces([]);
     setDatabaseError('');
     if (!session) {
+      setSchoolAdmin(false);
       setDatabaseStatus('off');
       if (usingProductionData.current) {
         usingProductionData.current = false;
@@ -397,13 +401,23 @@ export function StoreProvider({
     }
 
     usingProductionData.current = true;
+    setSchoolAdmin(false);
     dispatch({ type: 'hydrate', state: createTeacherLoadingState() });
     setDatabaseStatus('loading');
     void (async () => {
       try {
+        const profile = await loadProductionProfile(session);
+        if (cancelled) return;
+        setSchoolAdmin(profile.isSchoolAdmin);
         const workspaces = await loadProductionWorkspaces(session);
         if (cancelled) return;
-        if (workspaces.length === 0) throw new Error('No database workspace is available for this account.');
+        if (workspaces.length === 0) {
+          if (profile.isSchoolAdmin) {
+            setDatabaseStatus('admin');
+            return;
+          }
+          throw new Error('No database workspace is available for this account.');
+        }
         setWorkspaces(workspaces);
         if (workspaces.length === 1) setWorkspaceId(workspaces[0].id);
         else setDatabaseStatus('choose');
@@ -472,6 +486,7 @@ export function StoreProvider({
         databaseError,
         databaseWorkspaces: workspaces,
         databaseWorkspaceId: workspaceId,
+        schoolAdmin,
         chooseDatabaseWorkspace,
       }}
     >

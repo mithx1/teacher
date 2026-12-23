@@ -24,3 +24,4 @@ Lightweight MADR-style records. An ADR becomes Accepted only once the decision i
 | [ADR-018](0018-teacher-password-recovery.md) | Teacher password recovery uses Supabase Auth with an application reset screen | Accepted | 2026-12-15 |
 | [ADR-019](0019-pilot-signup-without-email-confirmation.md) | Synthetic-data pilot sign-up skips email confirmation until custom SMTP is configured | Accepted | 2026-12-16 |
 | [ADR-020](0020-teacher-pilot-scheduled-attendance.md) | Teacher pilot stores scheduled attendance for each teacher's classes | Accepted for the synthetic-data pilot; production authorization remains open | 2026-12-17 |
+| [ADR-021](0021-teacher-attendance-edits-and-school-admin.md) | Teachers record attendance today; a school admin amends in-term attendance | Accepted for the synthetic-data pilot; production authorization remains open | 2026-12-23 |

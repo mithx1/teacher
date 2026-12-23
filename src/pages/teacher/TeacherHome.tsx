@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { useRef, useState } from 'react';
 import {
   Button,
@@ -24,6 +24,7 @@ export function TeacherHome() {
   const {
     state,
     productionMode,
+    schoolAdmin,
     productionSession,
     databaseStatus,
     databaseWorkspaceId,
@@ -32,6 +33,7 @@ export function TeacherHome() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const classes = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
+  if (productionMode && schoolAdmin) return <Navigate to="/admin/attendance" replace />;
   return (
     <>
       <PageHeading sub={productionMode ? 'Your database workspace' : 'School year 2026–2027'}>

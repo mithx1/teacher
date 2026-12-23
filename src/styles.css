@@ -299,6 +299,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 .attendance-total.present { border-left: 4px solid #166534; }
 .attendance-total.tardy { border-left: 4px solid #92400e; }
 .attendance-total.absent { border-left: 4px solid #991b1b; }
+.attendance-total.excused { border-left: 4px solid #1d4ed8; }
 .attendance-total.not-marked { border-left: 4px solid #6b7280; }
 .attendance-roster { margin: 0.75rem 0; }
 .attendance-roster tbody tr:last-child th,
@@ -313,6 +314,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 .attendance-choice.selected.present { background: #dcfce7; color: #14532d; border-color: #166534; }
 .attendance-choice.selected.tardy { background: #fef3c7; color: #78350f; border-color: #92400e; }
 .attendance-choice.selected.absent { background: #fee2e2; color: #991b1b; border-color: #991b1b; }
+.attendance-choice.selected.excused { background: #dbeafe; color: #1e3a8a; border-color: #1d4ed8; }
 .attendance-settings { margin: 1rem 0; }
 .attendance-settings summary { min-height: 44px; display: flex; align-items: center; }
 .attendance-settings section { border-top: 1px solid #e5e7eb; margin-top: 0.75rem; padding-top: 0.25rem; }

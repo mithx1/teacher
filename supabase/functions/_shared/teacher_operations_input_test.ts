@@ -9,7 +9,7 @@ const classId = '00000000-0000-4000-8000-000000000701';
 const periodId = '00000000-0000-4000-8000-000000000601';
 const operationId = '00000000-0000-4000-8000-000000000901';
 
-Deno.test('accepts the five teacher operations', () => {
+Deno.test('accepts teacher operations and the school attendance class list', () => {
   const inputs = [
     {
       action: 'createClass',
@@ -103,6 +103,10 @@ Deno.test('rejects malformed and unbounded fields', () => {
 });
 
 Deno.test('validates attendance operations and period boundaries', () => {
+  assert(
+    isTeacherOperationInput({ action: 'listSchoolAttendanceClasses' }),
+    'expected admin class list operation',
+  );
   const schedule = {
     action: 'saveAttendanceSchedule', classId, scheduleId: periodId,
     editing: false, weekday: 1, startTime: '08:00', endTime: '09:00',
@@ -117,6 +121,7 @@ Deno.test('validates attendance operations and period boundaries', () => {
     date: '2026-11-30', studentId: operationId, status: 'absent',
   };
   assert(isTeacherOperationInput(mark), 'expected valid attendance');
+  assert(isTeacherOperationInput({ ...mark, status: 'excused' }), 'expected excused attendance');
   assert(!isTeacherOperationInput({ ...mark, date: '2026-02-30' }), 'expected real date');
   assert(!isTeacherOperationInput({ ...mark, status: 'unmarked' }), 'expected valid status');
   assert(!isTeacherOperationInput({ ...mark, studentId: 'other' }), 'expected student UUID');

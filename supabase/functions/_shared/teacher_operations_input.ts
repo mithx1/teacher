@@ -46,6 +46,9 @@ export type TeacherOperationInput =
     scheme: Record<string, unknown>;
   }
   | {
+    action: 'listSchoolAttendanceClasses';
+  }
+  | {
     action: 'loadAttendance';
     classId: string;
     date: string;
@@ -197,6 +200,8 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
       );
     case 'loadAttendance':
       return isUuid(input.classId) && isDate(input.date);
+    case 'listSchoolAttendanceClasses':
+      return true;
     case 'setAttendanceRoom':
       return isUuid(input.classId) && isText(input.room, 120);
     case 'saveAttendanceSchedule':
@@ -210,7 +215,7 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
     case 'markAttendance':
       return isUuid(input.classId) && isUuid(input.scheduleId) && isDate(input.date) &&
         isUuid(input.studentId) && typeof input.status === 'string' &&
-        ['present', 'tardy', 'absent'].includes(input.status);
+        ['present', 'tardy', 'absent', 'excused'].includes(input.status);
     case 'markUnmarkedPresent':
       return isUuid(input.classId) && isUuid(input.scheduleId) && isDate(input.date);
     case 'clearAttendance':

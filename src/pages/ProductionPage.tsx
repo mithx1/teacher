@@ -121,6 +121,14 @@ export function ProductionPage() {
         <p>Loading workspace…</p>
       ) : databaseError ? (
         <p className="error-text" role="alert">{databaseError}</p>
+      ) : databaseStatus === 'admin' ? (
+        <section className="card">
+          <h2>School admin access is ready</h2>
+          <p>Review and amend scheduled attendance for the synthetic-data pilot school.</p>
+          <Link to="/admin/attendance" className="react-aria-Button primary">
+            Open school admin attendance
+          </Link>
+        </section>
       ) : databaseWorkspaces.length === 0 ? (
         <p className="warning">No teacher workspaces were returned for this account.</p>
       ) : (

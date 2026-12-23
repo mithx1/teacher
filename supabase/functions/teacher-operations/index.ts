@@ -69,6 +69,10 @@ const operation = (
         scheme_id_value: input.schemeId,
         scheme_value: input.scheme,
       });
+    case 'listSchoolAttendanceClasses':
+      return rpc('school_attendance_classes', {
+        actor_user_id: actorUserId,
+      });
     case 'loadAttendance':
     case 'setAttendanceRoom':
     case 'saveAttendanceSchedule':
@@ -141,6 +145,15 @@ Deno.serve(async (request) => {
       }
       if (detail.includes('attendance_date_outside_term')) {
         return json({ error: 'attendance_date_outside_term' }, { status: 422, headers });
+      }
+      if (detail.includes('attendance_date_not_today')) {
+        return json({ error: 'attendance_date_not_today' }, { status: 422, headers });
+      }
+      if (detail.includes('school_admin_forbidden')) {
+        return json({ error: 'school_admin_forbidden' }, { status: 403, headers });
+      }
+      if (detail.includes('school_admin_action_forbidden')) {
+        return json({ error: 'school_admin_action_forbidden' }, { status: 403, headers });
       }
       if (detail.includes('attendance_schedule_missing')) {
         return json({ error: 'attendance_schedule_missing' }, { status: 409, headers });

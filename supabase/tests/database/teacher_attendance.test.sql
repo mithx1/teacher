@@ -7,6 +7,9 @@ insert into app_users (id, email, display_name) values
  ('20000000-0000-4000-8000-000000000102', 'attendance-b@example.invalid', 'Teacher B');
 insert into workspaces (id, name, owner_user_id) values
  ('20000000-0000-4000-8000-000000000201', 'A', '20000000-0000-4000-8000-000000000101');
+-- The fixed historical fixtures use admin access; ordinary teacher date checks are covered separately.
+insert into school_members (school_id, user_id, role) values
+ ('10000000-0000-4000-8000-000000000021', '20000000-0000-4000-8000-000000000101', 'admin');
 
 create temporary table attendance_fixture (class_id uuid);
 insert into attendance_fixture
@@ -140,12 +143,12 @@ insert into period_attendance (schedule_id, attended_on, student_user_id, status
 select '20000000-0000-4000-8000-000000000402', '2027-04-05', id, 'absent',
  '20000000-0000-4000-8000-000000000101' from app_users
 where email = 'attendance-student-a@example.invalid';
-select lives_ok($$ select pg_temp.attendance('clearAttendance',
+select throws_ok($$ select pg_temp.attendance('clearAttendance',
  jsonb_build_object('scheduleId','20000000-0000-4000-8000-000000000402','date','2027-04-05',
  'studentId',(select id from app_users where email='attendance-student-a@example.invalid'))) $$,
- 'an old out-of-term mistake can still be cleared');
+ 'P0001', 'attendance_date_outside_term', 'school admin cannot clear attendance outside the class term');
 select is((select status from period_attendance where schedule_id = '20000000-0000-4000-8000-000000000402'
- and attended_on = '2027-04-05'), null, 'the out-of-term entry is unmarked');
+ and attended_on = '2027-04-05'), 'absent', 'the out-of-term entry remains unchanged');
 
 select * from finish();
 rollback;

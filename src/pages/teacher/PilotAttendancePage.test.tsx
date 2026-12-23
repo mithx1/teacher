@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDemoState } from '../../data/demoData';
-import type { PilotAttendance } from '../../api/production';
+import type { PilotAttendance, PilotAttendanceStatus } from '../../api/production';
 import { PilotAttendancePage } from './PilotAttendancePage';
 
 const session = { accessToken: 'access', refreshToken: 'refresh', expiresAt: 2_000_000_000_000 };
@@ -37,6 +37,7 @@ describe('teacher pilot attendance', () => {
       termEnd: '2027-03-31',
       schedules: [],
       records: [],
+      students: [],
     };
     actions = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
@@ -64,8 +65,8 @@ describe('teacher pilot attendance', () => {
           data.records = [{
             scheduleId: String(input.scheduleId),
             studentId: String(input.studentId),
-            status: input.status as 'present' | 'tardy' | 'absent',
-            markedByTeacherId: 't1',
+            status: input.status as PilotAttendanceStatus,
+            updatedByUserId: 't1',
             updatedAt: '2026-11-30T12:00:00Z',
           }];
           break;
@@ -166,4 +167,25 @@ describe('teacher pilot attendance', () => {
     expect(button('Mark unmarked present').disabled).toBe(true);
     expect(container.querySelector<HTMLFieldSetElement>('tbody fieldset')?.disabled).toBe(true);
   });
+
+  it.each(['2026-11-23', '2026-12-07'])(
+    'keeps teacher attendance read-only on %s',
+    async (date) => {
+      container.querySelector<HTMLDetailsElement>('.attendance-settings')!.open = true;
+      const roomSection = container.querySelector('[aria-labelledby="room-heading"]')!;
+      await setInput(roomSection.querySelector('input')!, 'Room 1');
+      await submit(roomSection.querySelector('form')!);
+      const scheduleSection = container.querySelector('[aria-labelledby="schedule-heading"]')!;
+      await submit(scheduleSection.querySelector('form')!);
+      const student = createDemoState().students.find((item) => item.id === 's1')!;
+      const row = [...container.querySelectorAll('tbody tr')].find((item) => item.textContent?.includes(student.lastName))!;
+      await act(async () => row.querySelector<HTMLInputElement>('input[type="radio"]')?.click());
+      await setInput(container.querySelector<HTMLInputElement>('input[type="date"]')!, date);
+
+      expect(container.textContent).toContain('Attendance is read-only outside today');
+      expect(button('Mark unmarked present').disabled).toBe(true);
+      expect(container.querySelector<HTMLFieldSetElement>('tbody fieldset')?.disabled).toBe(true);
+      expect(container.querySelector<HTMLButtonElement>('button[aria-label^="Clear attendance"]')?.disabled).toBe(true);
+    },
+  );
 });

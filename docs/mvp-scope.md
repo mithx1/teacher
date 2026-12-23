@@ -1,4 +1,4 @@
-# MVP scope (confirmed 2026-11-21; updated 2026-12-19)
+# MVP scope (confirmed 2026-11-21; updated 2026-12-23)
 
 Consolidated from ADR-001 to ADR-020.
 
@@ -23,7 +23,7 @@ Consolidated from ADR-001 to ADR-020.
 ## Prototype extension
 
 * **Scheduled attendance:** teachers record Present, Tardy or Absent for each class period. The schedule shows a student's expected subject and room, and later teachers can see earlier-period absence or missing roll-call concerns. This is accepted for the fake-data prototype only; production workspace permissions remain undecided. *(ADR-014)*
-* **Synthetic-data teacher pilot:** signed-in teachers can set a room and recurring periods for their own classes and record period attendance within the class term. Recorded periods and rooms stay locked against changes even if a mark is cleared; marking unmarked students present preserves existing statuses. There is no pilot cross-teacher sharing or student attendance view. *(ADR-020)*
+* **Synthetic-data teacher pilot:** signed-in teachers can set a room and recurring periods for their own classes and record period attendance for today only, within the class term. Past and future dates are read-only to teachers; they contact the school admin by email for corrections. One operator-provisioned school admin can amend scheduled attendance on any date within the class term, including marking Excused. All teacher workspaces in this pilot belong to one school. The fake-data prototype is unchanged; there is no in-app request workflow, email delivery, or student attendance view. Recorded periods and rooms stay locked against changes even if a mark is cleared; marking unmarked students present preserves existing statuses. Production authorization remains open. *(ADR-020, ADR-021)*
 * **Behavior / office referrals:** teachers submit an incident report to a single principal, then follow its progress: Reported → Principal review → Action in progress → Resolved → Closed. Every stage change requires a principal note. Only the reporting teacher and principal see a referral. Guardian contact can be recorded as an operational action, but guardian accounts and actual notification delivery are not included. This is accepted for the fake-data prototype only; production roles and authorization remain undecided. *(ADR-015)*
 
 ## Cross-cutting acceptance criteria

@@ -8,27 +8,30 @@ import {
   markPilotUnmarkedPresent,
   savePilotSchedule,
   setPilotRoom,
+  type PilotAttendanceStatus,
   type PilotAttendance,
 } from '../../api/production';
+import { schoolLocalDate } from '../../api/schoolDate';
 import { ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
 import { classStudents, fullName, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
-import type { AttendanceStatus } from '../../data/types';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
 
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const labels: Record<AttendanceStatus, string> = { present: 'Present', tardy: 'Tardy', absent: 'Absent' };
-const localDate = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+const labels: Record<PilotAttendanceStatus, string> = {
+  present: 'Present',
+  tardy: 'Tardy',
+  absent: 'Absent',
+  excused: 'Excused',
 };
+const attendanceStatuses = ['present', 'tardy', 'absent', 'excused'] as const;
 
 export function PilotAttendancePage() {
   const { classId = '' } = useParams();
   const { state, productionSession } = useStore();
   const cls = getTeacherClass(state, classId);
-  const [date, setDate] = useState(localDate);
+  const [date, setDate] = useState(schoolLocalDate);
   const [data, setData] = useState<PilotAttendance | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -71,10 +74,12 @@ export function PilotAttendancePage() {
   const matching = data?.schedules.filter((item) => item.weekday === new Date(`${date}T12:00:00`).getDay()) ?? [];
   const selected = matching.find((item) => item.id === selectedId) ?? matching[0];
   const inTerm = Boolean(data && date >= data.termStart && date <= data.termEnd);
-  const counts: Record<AttendanceStatus | 'not-marked', number> = {
+  const canEditDate = date === schoolLocalDate();
+  const counts: Record<PilotAttendanceStatus | 'not-marked', number> = {
     present: 0,
     tardy: 0,
     absent: 0,
+    excused: 0,
     'not-marked': 0,
   };
   students.forEach((student) => {
@@ -121,7 +126,7 @@ export function PilotAttendancePage() {
       {error && <p className="error-text" role="alert">{error}</p>}
       <div className="attendance-toolbar">
         <label className="field-inline">School date
-        <input type="date" required value={date} onChange={(event) => setDate(event.target.value)} disabled={busy} />
+        <input type="date" required max={schoolLocalDate()} value={date} onChange={(event) => setDate(event.target.value)} disabled={busy} />
         </label>
         {selected && <p className="muted">{selected.startTime}–{selected.endTime} · {data?.room || 'Room not set'}</p>}
       </div>
@@ -141,15 +146,16 @@ export function PilotAttendancePage() {
                   </label>
                 )}
               </div>
-              <button className="react-aria-Button primary" type="button" disabled={busy || !inTerm || !data.room || students.length === 0} onClick={() => {
+              <button className="react-aria-Button primary" type="button" disabled={busy || !canEditDate || !inTerm || !data.room || students.length === 0} onClick={() => {
                 if (selected) void perform(() => markPilotUnmarkedPresent(productionSession, { classId, scheduleId: selected.id, date }), 'Unmarked students marked present.');
               }}>Mark unmarked present</button>
             </div>
+            {!canEditDate && <p className="warning">Attendance is read-only outside today. Email the school admin to request a change.</p>}
             {!inTerm && <p className="warning">Attendance can only be recorded during the class term ({data.termStart} to {data.termEnd}).</p>}
             {matching.length === 0 ? <p>No period is scheduled on this date.</p> : (
               <>
                 <dl className="attendance-summary" aria-label="Attendance totals">
-                  {(['present', 'tardy', 'absent', 'not-marked'] as const).map((value) => (
+                  {([...attendanceStatuses, 'not-marked'] as const).map((value) => (
                     <div key={value} className={`attendance-total ${value}`}>
                       <dt>{value === 'not-marked' ? 'Not marked' : labels[value]}</dt>
                       <dd>{counts[value]}</dd>
@@ -166,9 +172,9 @@ export function PilotAttendancePage() {
                         <th scope="row">{student.lastName}, {student.firstName}</th>
                         <td>
                           <div className="attendance-controls">
-                            <fieldset className="pilot-attendance-options" disabled={busy || !inTerm || !data.room}>
+                            <fieldset className="pilot-attendance-options" disabled={busy || !canEditDate || !inTerm || !data.room}>
                               <legend className="sr-only">Attendance for {fullName(student)}</legend>
-                              {(['present', 'tardy', 'absent'] as const).map((value) => (
+                              {attendanceStatuses.map((value) => (
                                 <label key={value} className={`attendance-choice ${value}${record?.status === value ? ' selected' : ''}`}>
                                   <input type="radio" name={`attendance-${student.id}`} checked={record?.status === value} onChange={() => {
                                     if (selected) void perform(() => markPilotAttendance(productionSession, { classId, scheduleId: selected.id, date, studentId: student.id, status: value }), 'Attendance saved.');
@@ -178,7 +184,7 @@ export function PilotAttendancePage() {
                             </fieldset>
                             {!record?.status && <span className="muted small-text">Not marked</span>}
                             {record?.status && (
-                              <button className="react-aria-Button small" type="button" disabled={busy} onClick={() => {
+                              <button className="react-aria-Button small" type="button" disabled={busy || !canEditDate || !inTerm} onClick={() => {
                                 if (selected) void perform(() => clearPilotAttendance(productionSession, {
                                   classId, scheduleId: selected.id, date, studentId: student.id,
                                 }), 'Attendance cleared.');

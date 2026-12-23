@@ -15,6 +15,7 @@ export function Layout() {
     databaseError,
     databaseWorkspaces,
     databaseWorkspaceId,
+    schoolAdmin,
     chooseDatabaseWorkspace,
   } = useStore();
   const navigate = useNavigate();
@@ -62,13 +63,15 @@ export function Layout() {
             : 'Sign in on the production connection page to use your own development workspace.'}{' '}
           {databaseStatus === 'saved'
             ? 'Workspace data is loaded from the database.'
-            : databaseStatus === 'loading'
-              ? 'Loading workspace data…'
-              : databaseStatus === 'choose'
-                ? 'Choose the development workspace to open.'
-                : databaseStatus === 'error'
-                  ? 'Workspace data could not be loaded.'
-                  : ''}
+            : databaseStatus === 'admin'
+              ? 'School admin access is ready.'
+              : databaseStatus === 'loading'
+                ? 'Loading workspace data…'
+                : databaseStatus === 'choose'
+                  ? 'Choose the development workspace to open.'
+                  : databaseStatus === 'error'
+                    ? 'Workspace data could not be loaded.'
+                    : ''}
         </span>
         {storageError && (
           <span className="warning">
@@ -99,6 +102,9 @@ export function Layout() {
           <Link className="small-text" to="/production">
             {productionMode ? 'Account' : 'Sign in for teacher pilot'}
           </Link>
+          {productionMode && schoolAdmin && (
+            <Link className="small-text" to="/admin/attendance">School admin attendance</Link>
+          )}
         </div>
       </div>}
       <header className={`app-header${authPage ? ' auth-header' : ''}`}>

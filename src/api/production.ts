@@ -8,6 +8,7 @@ export interface ProductionProfile {
   id: string;
   displayName: string;
   email: string;
+  isSchoolAdmin: boolean;
 }
 
 export interface ProductionAssessment {
@@ -25,7 +26,7 @@ export interface ProductionWorkspace {
 export interface TeacherWorkspace {
   workspaceId: string;
   name: string;
-  teacher: ProductionProfile;
+  teacher: Omit<ProductionProfile, 'isSchoolAdmin'>;
   classes: Array<{
     id: string;
     subject: string;
@@ -125,6 +126,12 @@ async function request<T>(
       }
       if (error?.error === 'attendance_date_outside_term') {
         throw new Error('Attendance can only be recorded during the class term.');
+      }
+      if (error?.error === 'attendance_date_not_today') {
+        throw new Error('Teachers can only change attendance for today. Email the school admin for changes to other dates.');
+      }
+      if (error?.error === 'school_admin_forbidden' || error?.error === 'school_admin_action_forbidden') {
+        throw new Error('You do not have school admin permission for this action.');
       }
       if (error?.error === 'attendance_schedule_missing') {
         throw new Error('This period was removed. Refresh the page before editing the schedule.');
@@ -290,10 +297,27 @@ export interface PilotAttendance {
   records: Array<{
     scheduleId: string;
     studentId: string;
-    status: 'present' | 'tardy' | 'absent' | null;
-    markedByTeacherId: string;
+    status: PilotAttendanceStatus | null;
+    updatedByUserId: string;
     updatedAt: string;
   }>;
+  students: Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+  }>;
+}
+
+export type PilotAttendanceStatus = 'present' | 'tardy' | 'absent' | 'excused';
+
+export interface SchoolAttendanceClass {
+  id: string;
+  subject: string;
+  section: string;
+  schoolYear: string;
+  termStart: string;
+  termEnd: string;
+  teacherName: string;
 }
 
 export const loadPilotAttendance = (session: AuthSession, classId: string, date: string) =>
@@ -302,6 +326,13 @@ export const loadPilotAttendance = (session: AuthSession, classId: string, date:
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ action: 'loadAttendance', classId, date }),
   }, true);
+
+export const loadSchoolAttendanceClasses = (session: AuthSession) =>
+  productionTeacherAction<SchoolAttendanceClass[]>(
+    session,
+    'listSchoolAttendanceClasses',
+    {},
+  );
 
 export const setPilotRoom = (session: AuthSession, classId: string, room: string) =>
   productionTeacherAction<object>(session, 'setAttendanceRoom', { classId, room });
@@ -317,7 +348,7 @@ export const deletePilotSchedule = (session: AuthSession, classId: string, sched
 
 export const markPilotAttendance = (
   session: AuthSession,
-  input: { classId: string; scheduleId: string; date: string; studentId: string; status: 'present' | 'tardy' | 'absent' },
+  input: { classId: string; scheduleId: string; date: string; studentId: string; status: PilotAttendanceStatus },
 ) => productionTeacherAction<object>(session, 'markAttendance', input);
 
 export const markPilotUnmarkedPresent = (

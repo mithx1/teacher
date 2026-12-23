@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createProductionAssessment,
   loadPilotAttendance,
+  loadSchoolAttendanceClasses,
   loadProductionProfile,
   loadTeacherWorkspace,
   markPilotAttendance,
@@ -33,6 +34,7 @@ describe('production errors', () => {
       id: 'user-1',
       displayName: 'Teacher',
       email: 'teacher@example.com',
+      isSchoolAdmin: false,
     }), { status: 200 }));
     vi.stubGlobal('fetch', response);
     const session = {
@@ -162,6 +164,25 @@ describe('production errors', () => {
       classId: 'class', scheduleId: 'schedule', date: '2026-11-30',
       studentId: 'student', status: 'absent',
     })).rejects.toThrow('cannot be changed after attendance has been recorded');
+  });
+
+  it('loads the school-wide attendance class list through the authenticated API', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('[]', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(loadSchoolAttendanceClasses(session)).resolves.toEqual([]);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({ action: 'listSchoolAttendanceClasses' });
+  });
+
+  it('explains the teacher-only-today restriction returned by the server', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ error: 'attendance_date_not_today' }), { status: 422 },
+    )));
+    await expect(markPilotAttendance(session, {
+      classId: 'class', scheduleId: 'schedule', date: '2026-11-23',
+      studentId: 'student', status: 'absent',
+    })).rejects.toThrow('only change attendance for today');
   });
 });
 
