@@ -12,7 +12,7 @@ Consolidated from ADR-001 to ADR-020.
 1. A teacher signs up and gets a **workspace**. They can recover access with a
    time-limited password-reset email. *(ADR-017, ADR-018)*
 2. The teacher creates a **school year** from a preset (JHS: 4 quarters / SHS: 2 semesters × 2 quarters) and creates **classes** (subject + section). Setup can be copied between sections. *(ADR-008)*
-3. The teacher chooses a **grading scheme template** (DepEd-style JHS/SHS or custom weighted categories) and adjusts it if needed. *(ADR-004)*
+3. The teacher chooses a **grading scheme template** (DepEd-style JHS/SHS or custom weighted categories) and can later switch templates or adjust the scheme for that class. Changes are validated, previewed against existing scores, recalculated, and kept in the audit history. *(ADR-004, ADR-006)*
 4. The teacher **types roster entries into an editable table or pastes them in** (CSV or rows from a spreadsheet), with first name, optional middle name, last name and email, checks the row-by-row validation, and confirms. Students receive **invite links** by email. Code-joins need teacher approval. *(ADR-007, ADR-010)*
 5. The teacher creates **assessments** (shown as "assignments" in the app) and enters **scores and an optional comment for each score**. Scores can be typed into a student-by-assignment grid, which is the main class view; comments are entered on the assignment page. *(ADR-004, ADR-009)*
 6. The teacher **releases** each assessment, or release is automatic if the class is set that way. *(ADR-005)*

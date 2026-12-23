@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Badge, PageHeading, PeriodSelect, usePageTitle } from '../../components/common';
 import { GradeExplanation } from '../../components/GradeExplanation';
-import { currentPeriodId, formatDate, getClass, studentClassView } from '../../data/selectors';
+import { currentPeriodId, formatDate, getClass, getClassScheme, studentClassView } from '../../data/selectors';
 import { useStore } from '../../data/store';
-import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
 
 export function StudentClassPage() {
@@ -30,7 +29,7 @@ function StudentClass({ studentId }: { studentId: string }) {
   }, [ids, studentId, dispatch]);
 
   if (!cls || !view) return <NotFound />;
-  const scheme = getTemplate(cls.schemeId);
+  const scheme = getClassScheme(cls);
   const { breakdown } = view;
   const periodName = cls.periods.find((p) => p.id === periodId)?.name ?? '';
   const unreleasedCount = view.totalCount - view.releasedCount;

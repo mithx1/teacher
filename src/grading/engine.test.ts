@@ -33,6 +33,15 @@ group('validateScheme', () => {
     const bad = { ...math, categories: [{ id: 'a', name: 'A', weight: 30 }, { id: 'b', name: 'B', weight: 60 }] };
     expect(validateScheme(bad)).toContain('Category weights must total 100% (currently 90%).');
   });
+
+  it('rejects unsafe editable values', () => {
+    expect(validateScheme({ ...math, passingGrade: -1 })).toContain('Passing grade must be between 0 and 100.');
+    expect(validateScheme({ ...math, initialGradeDecimals: 3 }))
+      .toContain('Initial grade decimal places must be between 0 and 2.');
+    expect(validateScheme({ ...math, categories: [{ id: 'a', name: 'A', weight: NaN }] }))
+      .toContain('Category weights must be finite numbers.');
+    expect(validateScheme({ ...math, name: ' ' })).toContain('Enter a scheme name.');
+  });
 });
 
 group('transmute (DepEd-style placeholder table)', () => {

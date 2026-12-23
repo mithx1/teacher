@@ -1,3 +1,5 @@
+import type { GradingScheme } from '../grading/types';
+
 // Prototype data model. Mirrors the intended MVP entities (ADR-004–ADR-010),
 // but lives only in the browser (ADR-013).
 
@@ -36,6 +38,8 @@ export interface ClassRoom {
   section: string;
   schoolYear: string;
   schemeId: string;
+  /** Optional class-specific copy of the selected grading scheme template. */
+  schemeOverride?: GradingScheme;
   periods: GradingPeriod[];
   /** ADR-005: when on, scores are released to students as they are saved. */
   autoRelease: boolean;

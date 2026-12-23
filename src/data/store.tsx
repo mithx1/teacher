@@ -18,6 +18,8 @@ import type { AttendanceStatus } from './types';
 export { isValidDemoState } from './demoStateValidation';
 import { isValidDemoState } from './demoStateValidation';
 import { errorMessage } from '../api/http';
+import { validateScheme } from '../grading/engine';
+import type { GradingScheme } from '../grading/types';
 
 const STORAGE_KEY = 'gradebook-demo-v3';
 
@@ -36,6 +38,7 @@ export type Action =
     }
   | { type: 'release'; assessmentId: string; releasedAt?: string }
   | { type: 'setAutoRelease'; classId: string; value: boolean }
+  | { type: 'setGradingScheme'; classId: string; schemeId: string; override: GradingScheme }
   | { type: 'addAssessment'; assessment: Omit<Assessment, 'id' | 'createdAt' | 'releasedAt'> }
   | { type: 'addStudents'; classId: string; students: Omit<Student, 'id' | 'status'>[] }
   | { type: 'markSeen'; studentId: string; assessmentIds: string[] }
@@ -127,6 +130,23 @@ export function reducer(state: DemoState, action: Action): DemoState {
         ...state,
         classes: state.classes.map((c) => (c.id === action.classId ? { ...c, autoRelease: action.value } : c)),
       };
+    case 'setGradingScheme': {
+      const cls = state.classes.find((c) => c.id === action.classId);
+      if (!cls) return state;
+      const errors = validateScheme(action.override);
+      if (errors.length > 0) throw new Error(errors.join(' '));
+      if (action.override.id !== action.schemeId) {
+        throw new Error('The grading scheme override does not match the selected template.');
+      }
+      return {
+        ...state,
+        classes: state.classes.map((c) =>
+          c.id === action.classId
+            ? { ...c, schemeId: action.schemeId, schemeOverride: action.override }
+            : c,
+        ),
+      };
+    }
     case 'addAssessment':
       return {
         ...state,

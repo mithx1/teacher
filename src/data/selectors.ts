@@ -3,6 +3,7 @@
 import { computePeriodGrade } from '../grading/engine';
 import { getTemplate } from '../grading/templates';
 import type { GradeBreakdown } from '../grading/types';
+import type { GradingScheme } from '../grading/types';
 import type {
   Assessment,
   AttendanceRecord,
@@ -25,6 +26,10 @@ export function getClass(state: DemoState, classId: string): ClassRoom | undefin
 export function getTeacherClass(state: DemoState, classId: string): ClassRoom | undefined {
   const cls = getClass(state, classId);
   return cls?.teacherId === state.activeTeacherId ? cls : undefined;
+}
+
+export function getClassScheme(cls: ClassRoom): GradingScheme {
+  return cls.schemeOverride ?? getTemplate(cls.schemeId);
 }
 
 export function classStudents(state: DemoState, cls: ClassRoom): Student[] {
@@ -165,7 +170,7 @@ function pointsFor(state: DemoState, assessments: Assessment[], studentId: strin
 /** Teacher view: includes drafts, so the teacher sees where grades are heading. */
 export function teacherPeriodGrade(state: DemoState, cls: ClassRoom, periodId: string, studentId: string): GradeBreakdown {
   const list = periodAssessments(state, cls.id, periodId);
-  return computePeriodGrade(getTemplate(cls.schemeId), list, pointsFor(state, list, studentId));
+  return computePeriodGrade(getClassScheme(cls), list, pointsFor(state, list, studentId));
 }
 
 export interface StudentAssessmentView {
@@ -213,7 +218,7 @@ export function studentClassView(
     cls,
     periodId,
     items,
-    breakdown: computePeriodGrade(getTemplate(cls.schemeId), released, pointsFor(state, released, studentId)),
+    breakdown: computePeriodGrade(getClassScheme(cls), released, pointsFor(state, released, studentId)),
     releasedCount: released.length,
     totalCount: all.length,
     newCount: items.filter((i) => i.isNew).length,

@@ -40,6 +40,12 @@ export type TeacherOperationInput =
     autoRelease: boolean;
   }
   | {
+    action: 'setGradingScheme';
+    classId: string;
+    schemeId: string;
+    scheme: Record<string, unknown>;
+  }
+  | {
     action: 'loadAttendance';
     classId: string;
     date: string;
@@ -91,6 +97,33 @@ export const isUuid = (value: unknown): value is string =>
 
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const isGradingScheme = (value: unknown): value is Record<string, unknown> => {
+  if (!isRecord(value) || !isText(value.id, 80) || !isText(value.name, 200)) return false;
+  if (!Array.isArray(value.categories) || value.categories.length === 0 || value.categories.length > 20) return false;
+  let total = 0;
+  const ids = new Set<string>();
+  for (const category of value.categories) {
+    if (!isRecord(category) || !isText(category.id, 80) || !isText(category.name, 200)) return false;
+    if (typeof category.weight !== 'number' || !Number.isFinite(category.weight) ||
+        category.weight < 0 || category.weight > 100) return false;
+    ids.add(category.id);
+    total += category.weight;
+  }
+  if (ids.size !== value.categories.length || Math.abs(total - 100) > 0.000001) return false;
+  return typeof value.passingGrade === 'number' &&
+    Number.isFinite(value.passingGrade) &&
+    value.passingGrade >= 0 &&
+    value.passingGrade <= 100 &&
+    typeof value.initialGradeDecimals === 'number' &&
+    Number.isInteger(value.initialGradeDecimals) &&
+    value.initialGradeDecimals >= 0 &&
+    value.initialGradeDecimals <= 4 &&
+    Array.isArray(value.descriptors);
+};
 
 const isDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -155,6 +188,13 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
       return isUuid(input.assessmentId);
     case 'setAutoRelease':
       return isUuid(input.classId) && typeof input.autoRelease === 'boolean';
+    case 'setGradingScheme':
+      return (
+        isUuid(input.classId) &&
+        isText(input.schemeId, 80) &&
+        isGradingScheme(input.scheme) &&
+        input.schemeId === (input.scheme as Record<string, unknown>).id
+      );
     case 'loadAttendance':
       return isUuid(input.classId) && isDate(input.date);
     case 'setAttendanceRoom':

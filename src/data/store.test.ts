@@ -2,8 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { createDemoState } from './demoData';
 import { studentClassView } from './selectors';
 import { isValidDemoState, persistDemoState, reducer } from './store';
+import { copyTemplate } from '../grading/templates';
 
 describe('demo store', () => {
+  it('changes and validates a class grading scheme', () => {
+    const state = createDemoState();
+    const scheme = copyTemplate('deped-jhs-lang');
+    scheme.categories[0].weight = 35;
+    scheme.categories[1].weight = 45;
+    scheme.categories[2].weight = 20;
+
+    const next = reducer(state, {
+      type: 'setGradingScheme',
+      classId: state.classes[0].id,
+      schemeId: 'deped-jhs-lang',
+      override: scheme,
+    });
+
+    expect(next.classes[0].schemeId).toBe('deped-jhs-lang');
+    expect(next.classes[0].schemeOverride?.categories[0].weight).toBe(35);
+    expect(isValidDemoState(next)).toBe(true);
+
+    scheme.categories[0].weight = 10;
+    expect(() => reducer(state, {
+      type: 'setGradingScheme',
+      classId: state.classes[0].id,
+      schemeId: 'deped-jhs-lang',
+      override: scheme,
+    })).toThrow();
+  });
   it('releases a draft score automatically and marks later changes', () => {
     const state = createDemoState();
     state.classes[0].autoRelease = true;

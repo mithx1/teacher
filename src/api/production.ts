@@ -2,6 +2,7 @@ import { refreshAuthSession, type AuthSession } from './auth';
 import { fetchWithTimeout } from './http';
 import type { DemoState } from '../data/types';
 import { scoreKey } from '../data/types';
+import type { GradingScheme } from '../grading/types';
 
 export interface ProductionProfile {
   id: string;
@@ -31,6 +32,7 @@ export interface TeacherWorkspace {
     section: string;
     schoolYear: string;
     schemeId: string;
+    schemeOverride?: GradingScheme;
     autoRelease: boolean;
     periods: Array<{ id: string; name: string }>;
     students: Array<{
@@ -250,6 +252,19 @@ export const setProductionAutoRelease = (
   { classId, autoRelease },
 );
 
+export const setProductionGradingScheme = (
+  session: AuthSession,
+  classId: string,
+  scheme: {
+    schemeId: string;
+    scheme: GradingScheme;
+  },
+) => productionTeacherAction<{ id: string; schemeId: string }>(
+  session,
+  'setGradingScheme',
+  { classId, ...scheme },
+);
+
 const productionTeacherAction = <T>(
   session: AuthSession,
   action: string,
@@ -338,6 +353,7 @@ export function teacherWorkspaceToState(workspace: TeacherWorkspace): DemoState 
       section: cls.section,
       schoolYear: cls.schoolYear,
       schemeId: cls.schemeId,
+      schemeOverride: cls.schemeOverride,
       periods: cls.periods,
       autoRelease: cls.autoRelease,
       studentIds: cls.students.map((student) => student.id),

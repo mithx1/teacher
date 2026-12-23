@@ -62,3 +62,7 @@ export function getTemplate(id: string): GradingScheme {
   if (!t) throw new Error(`Unknown grading scheme ${id}`);
   return t;
 }
+
+export function copyTemplate(id: string): GradingScheme {
+  return structuredClone(getTemplate(id));
+}

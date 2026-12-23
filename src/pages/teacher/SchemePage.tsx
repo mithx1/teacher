@@ -1,8 +1,14 @@
+import { useState } from 'react';
 import { useParams } from 'react-router';
+import { setProductionGradingScheme } from '../../api/production';
+import { errorMessage } from '../../api/http';
 import { ClassNav, PageHeading, usePageTitle } from '../../components/common';
-import { getTeacherClass } from '../../data/selectors';
+import { getClassScheme, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
-import { getTemplate } from '../../grading/templates';
+import type { ClassRoom } from '../../data/types';
+import { copyTemplate, TEMPLATES } from '../../grading/templates';
+import { validateScheme } from '../../grading/engine';
+import type { GradingScheme } from '../../grading/types';
 import { NotFound } from '../NotFound';
 
 export function SchemePage() {
@@ -11,7 +17,56 @@ export function SchemePage() {
   const cls = getTeacherClass(state, classId);
   usePageTitle(cls ? `Grading scheme · ${cls.subject} – ${cls.section}` : 'Grading scheme');
   if (!cls) return <NotFound />;
-  const scheme = getTemplate(cls.schemeId);
+  return <SchemeDetails key={cls.id} cls={cls} />;
+}
+
+function SchemeDetails({ cls }: { cls: ClassRoom }) {
+  const { dispatch, productionMode, productionSession, reloadProduction } = useStore();
+  const scheme = getClassScheme(cls);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<GradingScheme>(() => structuredClone(scheme));
+  const [selectedTemplateId, setSelectedTemplateId] = useState(cls.schemeId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const chooseTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    setDraft(copyTemplate(templateId));
+  };
+
+  const save = async () => {
+    if (busy) return;
+    const problems = validateScheme(draft);
+    if (problems.length) {
+      setError(problems.join(' '));
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      if (productionMode && productionSession) {
+        await setProductionGradingScheme(productionSession, cls.id, {
+          schemeId: selectedTemplateId,
+          scheme: draft,
+        });
+        if (!await reloadProduction()) {
+          throw new Error('The scheme was saved, but the class could not be refreshed. Reload the page.');
+        }
+      } else {
+        dispatch({
+          type: 'setGradingScheme',
+          classId: cls.id,
+          schemeId: selectedTemplateId,
+          override: draft,
+        });
+      }
+      setEditing(false);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <>
@@ -24,6 +79,117 @@ export function SchemePage() {
         <p className="warning" role="note">
           <strong>Placeholder:</strong> {scheme.note}
         </p>
+      )}
+
+      {!editing ? (
+        <button type="button" className="primary" onClick={() => {
+          setDraft(structuredClone(scheme));
+          setSelectedTemplateId(cls.schemeId);
+          setError('');
+          setEditing(true);
+        }}>
+          Change grading scheme
+        </button>
+      ) : (
+        <section aria-labelledby="edit-h">
+          <h2 id="edit-h">Change grading scheme</h2>
+          <label htmlFor="scheme-template">Template</label>
+          <select
+            id="scheme-template"
+            value={selectedTemplateId}
+            onChange={(event) => chooseTemplate(event.target.value)}
+          >
+            {TEMPLATES.map((template) => (
+              <option key={template.id} value={template.id}>{template.name}</option>
+            ))}
+          </select>
+          <p className="warning" role="note">
+            Saving recalculates grades from existing scores. Previously released grades remain visible.
+          </p>
+          <div className="field">
+            <label htmlFor="scheme-name">Scheme name</label>
+            <input
+              id="scheme-name"
+              value={draft.name}
+              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+            />
+          </div>
+          <fieldset>
+            <legend>Categories</legend>
+            {draft.categories.map((category, index) => (
+              <div className="field" key={category.id}>
+                <label htmlFor={`category-name-${category.id}`}>Category {index + 1}</label>
+                <input
+                  id={`category-name-${category.id}`}
+                  value={category.name}
+                  onChange={(event) => setDraft({
+                    ...draft,
+                    categories: draft.categories.map((item) =>
+                      item.id === category.id ? { ...item, name: event.target.value } : item
+                    ),
+                  })}
+                />
+                <label htmlFor={`category-weight-${category.id}`}>Weight (%)</label>
+                <input
+                  id={`category-weight-${category.id}`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={category.weight}
+                  onChange={(event) => setDraft({
+                    ...draft,
+                    categories: draft.categories.map((item) =>
+                      item.id === category.id ? { ...item, weight: Number(event.target.value) } : item
+                    ),
+                  })}
+                />
+              </div>
+            ))}
+          </fieldset>
+          <div className="field">
+            <label htmlFor="passing-grade">Passing grade</label>
+            <input
+              id="passing-grade"
+              type="number"
+              min="0"
+              max="100"
+              value={draft.passingGrade}
+              onChange={(event) => setDraft({ ...draft, passingGrade: Number(event.target.value) })}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="grade-decimals">Initial grade decimal places</label>
+            <input
+              id="grade-decimals"
+              type="number"
+              min="0"
+              max="4"
+              value={draft.initialGradeDecimals}
+              onChange={(event) => setDraft({ ...draft, initialGradeDecimals: Number(event.target.value) })}
+            />
+          </div>
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.transmutation)}
+              onChange={(event) => setDraft({
+                ...draft,
+                transmutation: event.target.checked
+                  ? copyTemplate(selectedTemplateId).transmutation
+                  : undefined,
+              })}
+            />
+            Convert initial grades with a transmutation table
+          </label>
+          {error && <p className="error-text" role="alert">{error}</p>}
+          <div className="dialog-actions">
+            <button type="button" onClick={() => setEditing(false)} disabled={busy}>Cancel</button>
+            <button type="button" className="primary" onClick={save} disabled={busy}>
+              {busy ? 'Saving…' : 'Save scheme'}
+            </button>
+          </div>
+        </section>
       )}
 
       <section aria-labelledby="cat-h">
@@ -46,7 +212,9 @@ export function SchemePage() {
             </tbody>
           </table>
         </div>
-        <p className="muted small-text">Editing the scheme comes later. In the prototype the template is read-only.</p>
+        {cls.schemeOverride && (
+          <p className="muted small-text">This scheme has class-specific edits.</p>
+        )}
       </section>
 
       <section aria-labelledby="how-h">
@@ -54,7 +222,7 @@ export function SchemePage() {
         <ol>
           <li>For each category, add up the points earned and divide by the points possible to get a percentage.</li>
           <li>Multiply each category's percentage by its weight and add them up. This gives the initial grade, rounded to {scheme.initialGradeDecimals} decimal places.</li>
-          <li>Convert the initial grade with the transmutation table to get the report-card grade. Passing is {scheme.passingGrade}.</li>
+          <li>{scheme.transmutation ? 'Convert the initial grade with the transmutation table' : 'Round the initial grade'} to get the report-card grade. Passing is {scheme.passingGrade}.</li>
           <li>During the quarter, categories with no released scores yet are left out, and the others are scaled up to 100%.</li>
         </ol>
       </section>

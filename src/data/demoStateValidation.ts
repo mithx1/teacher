@@ -1,5 +1,7 @@
 import { TEMPLATES } from '../grading/templates';
+import { validateScheme } from '../grading/engine';
 import type { DemoState } from './types';
+import type { GradingScheme } from '../grading/types';
 
 const roles = new Set(['teacher', 'student', 'principal']);
 const attendanceStatuses = new Set(['present', 'tardy', 'absent']);
@@ -110,6 +112,23 @@ export function isValidDemoState(value: unknown): value is DemoState {
           schedule.endTime > schedule.startTime
         )
       ) return false;
+      if (cls.schemeOverride !== undefined) {
+        if (!isRecord(cls.schemeOverride)) return false;
+        const override = cls.schemeOverride as unknown;
+        if (
+          isRecord(cls.schemeOverride) &&
+          Array.isArray(cls.schemeOverride.categories) &&
+          cls.schemeOverride.categories.every((category) =>
+            isRecord(category) && isId(category.id) && isText(category.name) && isFiniteNumber(category.weight)
+          ) &&
+          cls.schemeOverride.id === cls.schemeId &&
+          !validateScheme(override as GradingScheme).length
+        ) {
+          // The grading engine validates the effective scheme shape.
+        } else {
+          return false;
+        }
+      }
       const occurrenceIds = cls.schedules.map((schedule) =>
         `${(schedule as Record<string, unknown>).weekday}:${(schedule as Record<string, unknown>).startTime}`
       );
@@ -139,8 +158,13 @@ export function isValidDemoState(value: unknown): value is DemoState {
       const cls = classById.get(assessment.classId);
       if (!cls) return false;
       const periods = cls.periods as Array<Record<string, unknown>>;
+      const override = cls.schemeOverride as Record<string, unknown> | undefined;
+      const categoryIds = override && Array.isArray(override.categories)
+        ? override.categories.map((category) =>
+            isRecord(category) && isText(category.id) ? category.id : '')
+        : schemeCategories[cls.schemeId as string];
       return periods.some((period) => period.id === assessment.periodId) &&
-        schemeCategories[cls.schemeId as string].includes(assessment.categoryId);
+        categoryIds.includes(assessment.categoryId);
     }) ||
     !unique(assessments.map((assessment) => (assessment as Record<string, unknown>).id as string))
   ) return false;

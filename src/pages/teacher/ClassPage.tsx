@@ -21,10 +21,9 @@ import {
   setProductionAutoRelease,
 } from '../../api/production';
 import { Badge, ClassNav, PageHeading, PeriodSelect, Status, usePageTitle } from '../../components/common';
-import { classStudents, currentPeriodId, formatDate, fullName, getTeacherClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
+import { classStudents, currentPeriodId, formatDate, fullName, getClassScheme, getTeacherClass, periodAssessments, teacherPeriodGrade } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { scoreKey } from '../../data/types';
-import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
 import { useSaveScore } from './useSaveScore';
@@ -42,7 +41,7 @@ export function ClassPage() {
   usePageTitle(cls ? `${cls.subject} – ${cls.section}` : 'Class');
   if (!cls) return <NotFound />;
 
-  const scheme = getTemplate(cls.schemeId);
+  const scheme = getClassScheme(cls);
   const assessments = periodAssessments(state, cls.id, periodId);
   const students = classStudents(state, cls);
   // Newest first so a just-added assignment is the first column of the grid.

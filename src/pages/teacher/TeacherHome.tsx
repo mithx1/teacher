@@ -15,7 +15,8 @@ import {
 import { createProductionClass } from '../../api/production';
 import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
 import { useStore } from '../../data/store';
-import { getTemplate, TEMPLATES } from '../../grading/templates';
+import { TEMPLATES } from '../../grading/templates';
+import { getClassScheme } from '../../data/selectors';
 import { errorMessage } from '../../api/http';
 
 export function TeacherHome() {
@@ -87,7 +88,7 @@ export function TeacherHome() {
                 </Link>
               </h2>
               <p className="muted">
-                {c.studentIds.length} students · {getTemplate(c.schemeId).name}
+                {c.studentIds.length} students · {getClassScheme(c).name}
               </p>
               <p>
                 {c.autoRelease ? 'Scores are released automatically' : 'You release scores per assignment'}

@@ -76,6 +76,11 @@ describe('routes render', () => {
     expect(html).toContain('Draft');
   });
 
+  it('grading scheme page offers a change action', async () => {
+    const html = await render('/teacher/classes/math9-rizal/scheme');
+    expect(html).toContain('Change grading scheme');
+  });
+
   it('roster page offers manual and bulk entry', async () => {
     const html = await render('/teacher/classes/math9-rizal/roster');
     expect(html).toContain('+ Add row');

@@ -3,10 +3,9 @@ import { Button, FieldError, Input, Label, TextArea, TextField } from 'react-ari
 import { Link, useParams } from 'react-router';
 import { releaseProductionAssessment } from '../../api/production';
 import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
-import { classStudents, formatDate, fullName, getTeacherClass } from '../../data/selectors';
+import { classStudents, formatDate, fullName, getClassScheme, getTeacherClass } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { scoreKey, type Assessment, type Score, type Student } from '../../data/types';
-import { getTemplate } from '../../grading/templates';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
 import { useSaveScore } from './useSaveScore';
@@ -22,7 +21,7 @@ export function AssessmentPage() {
   usePageTitle(assessment?.title ?? 'Assignment');
   if (!cls || !assessment) return <NotFound />;
 
-  const category = getTemplate(cls.schemeId).categories.find((c) => c.id === assessment.categoryId);
+  const category = getClassScheme(cls).categories.find((c) => c.id === assessment.categoryId);
   const students = classStudents(state, cls);
 
   return (

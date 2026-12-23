@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(64);
+select plan(69);
 
 insert into app_users (id, email, display_name)
 values
@@ -843,6 +843,60 @@ select is(
   (select max_points from assessments where operation_id = '10000000-0000-4000-8000-000000000507'),
   1000000::numeric,
   'the assessment maximum is stored without overflow'
+);
+
+select lives_ok(
+  $$
+    select set_teacher_grading_scheme(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      'deped-jhs-lang',
+      '{"id":"deped-jhs-lang","name":"Languages","categories":[{"id":"ww","name":"Written Work","weight":30},{"id":"pt","name":"Performance Tasks","weight":50},{"id":"qa","name":"Quarterly Assessment","weight":20}],"passingGrade":75,"initialGradeDecimals":2,"descriptors":[]}'::jsonb
+    )
+  $$,
+  'class teacher can change the scheme'
+);
+
+select is(
+  (select count(*)::int from grade_audit_events
+    where event_type = 'grading_scheme_changed'
+      and entity_id = (select (result ->> 'classId')::uuid from operation_results where name = 'class')),
+  1,
+  'changing the scheme creates exactly one audit event'
+);
+
+select lives_ok(
+  $$
+    select set_teacher_grading_scheme(
+      '10000000-0000-4000-8000-000000000101',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      'deped-jhs-lang',
+      '{"id":"deped-jhs-lang","name":"Languages","categories":[{"id":"ww","name":"Written Work","weight":30},{"id":"pt","name":"Performance Tasks","weight":50},{"id":"qa","name":"Quarterly Assessment","weight":20}],"passingGrade":75,"initialGradeDecimals":2,"descriptors":[]}'::jsonb
+    )
+  $$,
+  'retrying an unchanged scheme succeeds'
+);
+
+select is(
+  (select count(*)::int from grade_audit_events
+    where event_type = 'grading_scheme_changed'
+      and entity_id = (select (result ->> 'classId')::uuid from operation_results where name = 'class')),
+  1,
+  'retrying the same scheme does not create another audit event'
+);
+
+select throws_ok(
+  $$
+    select set_teacher_grading_scheme(
+      '10000000-0000-4000-8000-000000000201',
+      (select (result ->> 'classId')::uuid from operation_results where name = 'class'),
+      'deped-jhs-lang',
+      '{"id":"deped-jhs-lang","name":"Languages","categories":[],"passingGrade":75,"initialGradeDecimals":2,"descriptors":[]}'::jsonb
+    )
+  $$,
+  '42501',
+  'teacher_operation_forbidden',
+  'another teacher cannot change the scheme'
 );
 
 select finish();

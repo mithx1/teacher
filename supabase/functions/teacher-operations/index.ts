@@ -62,6 +62,13 @@ const operation = (
         target_class_id: input.classId,
         auto_release_value: input.autoRelease,
       });
+    case 'setGradingScheme':
+      return rpc('set_teacher_grading_scheme', {
+        actor_user_id: actorUserId,
+        target_class_id: input.classId,
+        scheme_id_value: input.schemeId,
+        scheme_value: input.scheme,
+      });
     case 'loadAttendance':
     case 'setAttendanceRoom':
     case 'saveAttendanceSchedule':

@@ -16,14 +16,29 @@ const d = (n: number | string): Big => new Big(n);
 /** Returns a list of human-readable problems with a scheme; empty if valid. */
 export function validateScheme(scheme: GradingScheme): string[] {
   const errors: string[] = [];
+  if (!scheme.name.trim()) errors.push('Enter a scheme name.');
   if (scheme.categories.length === 0) errors.push('Add at least one category.');
-  const total = scheme.categories.reduce((sum, c) => sum.plus(d(c.weight)), d(0));
-  if (!total.eq(100)) errors.push(`Category weights must total 100% (currently ${total.toString()}%).`);
+  const weightsAreFinite = scheme.categories.every((c) => Number.isFinite(c.weight));
+  if (weightsAreFinite) {
+    const total = scheme.categories.reduce((sum, c) => sum.plus(d(c.weight)), d(0));
+    if (!total.eq(100)) errors.push(`Category weights must total 100% (currently ${total.toString()}%).`);
+  } else {
+    errors.push('Category weights must be finite numbers.');
+  }
   for (const c of scheme.categories) {
+    if (!c.name.trim()) errors.push('Enter a name for every category.');
     if (c.weight <= 0) errors.push(`"${c.name}" must have a weight above 0%.`);
   }
   const ids = new Set(scheme.categories.map((c) => c.id));
   if (ids.size !== scheme.categories.length) errors.push('Category ids must be unique.');
+  if (!Number.isFinite(scheme.passingGrade) || scheme.passingGrade < 0 || scheme.passingGrade > 100) {
+    errors.push('Passing grade must be between 0 and 100.');
+  }
+  const maxDecimals = scheme.transmutation?.length ? 2 : 4;
+  if (!Number.isInteger(scheme.initialGradeDecimals) ||
+      scheme.initialGradeDecimals < 0 || scheme.initialGradeDecimals > maxDecimals) {
+    errors.push(`Initial grade decimal places must be between 0 and ${maxDecimals}.`);
+  }
   return errors;
 }
 
