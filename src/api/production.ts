@@ -133,6 +133,9 @@ async function request<T>(
       if (error?.error === 'school_admin_forbidden' || error?.error === 'school_admin_action_forbidden') {
         throw new Error('You do not have school admin permission for this action.');
       }
+      if (error?.error === 'excused_requires_school_admin') {
+        throw new Error('Only the school admin can mark Excused attendance.');
+      }
       if (error?.error === 'attendance_schedule_missing') {
         throw new Error('This period was removed. Refresh the page before editing the schedule.');
       }

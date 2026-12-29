@@ -155,6 +155,9 @@ Deno.serve(async (request) => {
       if (detail.includes('school_admin_action_forbidden')) {
         return json({ error: 'school_admin_action_forbidden' }, { status: 403, headers });
       }
+      if (detail.includes('excused_requires_school_admin')) {
+        return json({ error: 'excused_requires_school_admin' }, { status: 403, headers });
+      }
       if (detail.includes('attendance_schedule_missing')) {
         return json({ error: 'attendance_schedule_missing' }, { status: 409, headers });
       }

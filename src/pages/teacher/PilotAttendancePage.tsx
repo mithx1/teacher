@@ -25,7 +25,7 @@ const labels: Record<PilotAttendanceStatus, string> = {
   absent: 'Absent',
   excused: 'Excused',
 };
-const attendanceStatuses = ['present', 'tardy', 'absent', 'excused'] as const;
+const attendanceStatuses = ['present', 'tardy', 'absent'] as const;
 
 export function PilotAttendancePage() {
   const { classId = '' } = useParams();

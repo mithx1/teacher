@@ -132,6 +132,7 @@ describe('teacher pilot attendance', () => {
     expect(actions.find((item) => item.action === 'markAttendance')).toMatchObject({
       studentId: student.id, status: 'present', date: '2026-11-30',
     });
+    expect(container.textContent).not.toContain('Excused');
     expect(container.querySelector('.attendance-total.present dd')?.textContent).toBe('1');
     expect(container.textContent).toContain('(locked)');
     await act(async () => button('Clear').click());

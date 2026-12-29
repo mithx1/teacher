@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 insert into app_users (id, email, display_name) values
  ('30000000-0000-4000-8000-000000000101', 'school-teacher@example.invalid', 'Teacher'),
@@ -61,6 +61,12 @@ select lives_ok($$ select pg_temp.attendance('markAttendance',
  'date',(select today from attendance_dates),
  'studentId',(select id from app_users where email='school-student@example.invalid'),
  'status','present')) $$, 'teacher can mark attendance today');
+select throws_ok($$ select pg_temp.attendance('markAttendance',
+ jsonb_build_object('scheduleId','30000000-0000-4000-8000-000000000401',
+ 'date',(select today from attendance_dates),
+ 'studentId',(select id from app_users where email='school-student@example.invalid'),
+ 'status','excused')) $$,
+ 'P0001', 'excused_requires_school_admin', 'teacher cannot mark attendance excused');
 select throws_ok($$ select pg_temp.attendance('markAttendance',
  jsonb_build_object('scheduleId','30000000-0000-4000-8000-000000000401',
  'date',(select today - 7 from attendance_dates),

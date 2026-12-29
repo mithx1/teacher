@@ -106,26 +106,61 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isGradingScheme = (value: unknown): value is Record<string, unknown> => {
   if (!isRecord(value) || !isText(value.id, 80) || !isText(value.name, 200)) return false;
-  if (!Array.isArray(value.categories) || value.categories.length === 0 || value.categories.length > 20) return false;
+  if (!Array.isArray(value.categories) || value.categories.length !== 3) return false;
   let total = 0;
   const ids = new Set<string>();
   for (const category of value.categories) {
     if (!isRecord(category) || !isText(category.id, 80) || !isText(category.name, 200)) return false;
+    if (!['ww', 'pt', 'qa'].includes(category.id)) return false;
     if (typeof category.weight !== 'number' || !Number.isFinite(category.weight) ||
-        category.weight < 0 || category.weight > 100) return false;
+        category.weight <= 0 || category.weight > 100) return false;
     ids.add(category.id);
     total += category.weight;
   }
   if (ids.size !== value.categories.length || Math.abs(total - 100) > 0.000001) return false;
-  return typeof value.passingGrade === 'number' &&
+  if (!(
+    typeof value.passingGrade === 'number' &&
     Number.isFinite(value.passingGrade) &&
     value.passingGrade >= 0 &&
     value.passingGrade <= 100 &&
     typeof value.initialGradeDecimals === 'number' &&
     Number.isInteger(value.initialGradeDecimals) &&
     value.initialGradeDecimals >= 0 &&
-    value.initialGradeDecimals <= 4 &&
-    Array.isArray(value.descriptors);
+    value.initialGradeDecimals <= 4
+  )) return false;
+  if (value.descriptors !== undefined) {
+    if (!Array.isArray(value.descriptors)) return false;
+    const descriptorMins = new Set<number>();
+    for (const descriptor of value.descriptors) {
+      if (!isRecord(descriptor) ||
+          typeof descriptor.min !== 'number' || !Number.isFinite(descriptor.min) ||
+          descriptor.min < 0 || descriptor.min > 100 ||
+          !isText(descriptor.label, 200)) return false;
+      if (descriptorMins.has(descriptor.min)) return false;
+      descriptorMins.add(descriptor.min);
+    }
+  }
+  if (value.transmutation !== undefined) {
+    if (!Array.isArray(value.transmutation)) return false;
+    if (value.transmutation.length > 0) {
+      const rows = value.transmutation as Array<Record<string, unknown>>;
+      let previousMax = -0.01;
+      for (const row of [...rows].sort((a, b) =>
+        (a.min as number) - (b.min as number),
+      )) {
+        if (!isRecord(row) || typeof row.min !== 'number' || typeof row.max !== 'number' ||
+            typeof row.grade !== 'number' || !Number.isFinite(row.min) ||
+            !Number.isFinite(row.max) || !Number.isFinite(row.grade) ||
+            row.min < 0 || row.max > 100 || row.min > row.max ||
+            row.grade < 0 || row.grade > 100 ||
+            row.min !== previousMax + 0.01) return false;
+        previousMax = row.max;
+      }
+      const first = rows.sort((a, b) => (a.min as number) - (b.min as number))[0];
+      if (first.min !== 0 || previousMax !== 100) return false;
+    }
+  }
+  return true;
 };
 
 const isDate = (value: unknown): value is string => {

@@ -42,6 +42,17 @@ group('validateScheme', () => {
       .toContain('Category weights must be finite numbers.');
     expect(validateScheme({ ...math, name: ' ' })).toContain('Enter a scheme name.');
   });
+
+  it('rejects malformed descriptors and transmutation ranges', () => {
+    expect(validateScheme({
+      ...math,
+      descriptors: [{ min: -1, label: '' }],
+    }).length).toBeGreaterThan(0);
+    expect(validateScheme({
+      ...math,
+      transmutation: [{ min: 10, max: 100, grade: 75 }],
+    })).toContain('Transmutation table must cover grades from 0 to 100.');
+  });
 });
 
 group('transmute (DepEd-style placeholder table)', () => {

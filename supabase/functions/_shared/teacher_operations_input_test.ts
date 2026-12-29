@@ -37,6 +37,23 @@ Deno.test('accepts teacher operations and the school attendance class list', () 
     },
     { action: 'releaseAssessment', assessmentId: periodId },
     { action: 'setAutoRelease', classId, autoRelease: false },
+    {
+      action: 'setGradingScheme',
+      classId,
+      schemeId: 'deped-jhs-math-sci',
+      scheme: {
+        id: 'deped-jhs-math-sci',
+        name: 'Math and Science',
+        categories: [
+          { id: 'ww', name: 'Written Work', weight: 40 },
+          { id: 'pt', name: 'Performance Tasks', weight: 40 },
+          { id: 'qa', name: 'Quarterly Assessment', weight: 20 },
+        ],
+        passingGrade: 75,
+        initialGradeDecimals: 2,
+        descriptors: [],
+      },
+    },
   ];
   for (const input of inputs) assert(isTeacherOperationInput(input), 'expected valid input');
 });
@@ -99,6 +116,26 @@ Deno.test('rejects malformed and unbounded fields', () => {
       maxPoints: Number.POSITIVE_INFINITY,
     }),
     'expected finite score validation',
+  );
+  assert(
+    !isTeacherOperationInput({
+      action: 'setGradingScheme',
+      classId,
+      schemeId: 'deped-jhs-math-sci',
+      scheme: {
+        id: 'deped-jhs-math-sci',
+        name: 'Math',
+        categories: [
+          { id: 'ww', name: 'Written Work', weight: 50 },
+          { id: 'pt', name: 'Performance Tasks', weight: 50 },
+          { id: 'qa', name: 'Quarterly Assessment', weight: 20 },
+        ],
+        passingGrade: 75,
+        initialGradeDecimals: 2,
+        descriptors: [{ min: 90, label: 'Outstanding' }, { min: 90, label: 'Duplicate' }],
+      },
+    }),
+    'expected malformed scheme rejection',
   );
 });
 

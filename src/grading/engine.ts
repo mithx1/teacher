@@ -31,6 +31,10 @@ export function validateScheme(scheme: GradingScheme): string[] {
   }
   const ids = new Set(scheme.categories.map((c) => c.id));
   if (ids.size !== scheme.categories.length) errors.push('Category ids must be unique.');
+  if (!['ww', 'pt', 'qa'].every((id) => ids.has(id)) ||
+      scheme.categories.some((c) => !['ww', 'pt', 'qa'].includes(c.id))) {
+    errors.push('Categories must use the ww, pt, and qa ids.');
+  }
   if (!Number.isFinite(scheme.passingGrade) || scheme.passingGrade < 0 || scheme.passingGrade > 100) {
     errors.push('Passing grade must be between 0 and 100.');
   }
@@ -38,6 +42,39 @@ export function validateScheme(scheme: GradingScheme): string[] {
   if (!Number.isInteger(scheme.initialGradeDecimals) ||
       scheme.initialGradeDecimals < 0 || scheme.initialGradeDecimals > maxDecimals) {
     errors.push(`Initial grade decimal places must be between 0 and ${maxDecimals}.`);
+  }
+  if (scheme.descriptors) {
+    const descriptorIds = new Set<number>();
+    for (const descriptor of scheme.descriptors) {
+      if (!descriptor.label.trim() || !Number.isFinite(descriptor.min) ||
+          descriptor.min < 0 || descriptor.min > 100) {
+        errors.push('Descriptors must have labels and minimum grades from 0 to 100.');
+      }
+      if (descriptorIds.has(descriptor.min)) errors.push('Descriptor minimum grades must be unique.');
+      descriptorIds.add(descriptor.min);
+    }
+  }
+  if (scheme.transmutation?.length) {
+    const rows = [...scheme.transmutation].sort((a, b) => a.min - b.min);
+    if (rows[0].min !== 0 || rows[rows.length - 1].max !== 100) {
+      errors.push('Transmutation table must cover grades from 0 to 100.');
+    }
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!Number.isFinite(row.min) || !Number.isFinite(row.max) ||
+          !Number.isFinite(row.grade) || row.min < 0 || row.max > 100 ||
+          row.min > row.max || row.grade < 0 || row.grade > 100) {
+        errors.push('Transmutation rows must contain valid grade ranges.');
+      }
+      if (i > 0 && d(rows[i - 1].max).plus(0.01).lt(d(row.min))) {
+        errors.push('Transmutation table must cover grades from 0 to 100 without gaps.');
+      }
+      if (i > 0 && d(row.min).lt(d(rows[i - 1].max).plus(0.01))) {
+        if (d(row.min).lt(d(rows[i - 1].max))) {
+          errors.push('Transmutation ranges must not overlap.');
+        }
+      }
+    }
   }
   return errors;
 }
