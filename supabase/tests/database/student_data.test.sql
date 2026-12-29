@@ -2,8 +2,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(10);
 
-insert into app_users (id, email, display_name) values
- ('40000000-0000-4000-8000-000000000101', 'student-teacher@example.invalid', 'Student Teacher');
+insert into app_users (id, email, display_name, auth_issuer, auth_subject) values
+ ('40000000-0000-4000-8000-000000000101', 'student-teacher@example.invalid',
+  'Student Teacher', 'https://project.example/auth/v1', 'teacher-auth-subject');
 insert into workspaces (id, name, owner_user_id) values
  ('40000000-0000-4000-8000-000000000201', 'Student teacher workspace', '40000000-0000-4000-8000-000000000101');
 insert into workspace_members (workspace_id, user_id, role)
@@ -36,7 +37,7 @@ set released_id = (
     create_teacher_assessment(
         '40000000-0000-4000-8000-000000000101',
         (select class_id from student_fixture),
-        (select id from grading_periods gp
+        (select gp.id from grading_periods gp
          join terms t on t.id = gp.term_id
          join classes c on c.term_id = t.id
          where c.id = (select class_id from student_fixture)
@@ -45,13 +46,13 @@ set released_id = (
         'ww',
         20,
         '40000000-0000-4000-8000-000000000302'
-    )->>'assessmentId'
+    )->>'id'
 )::uuid,
 draft_id = (
     create_teacher_assessment(
         '40000000-0000-4000-8000-000000000101',
         (select class_id from student_fixture),
-        (select id from grading_periods gp
+        (select gp.id from grading_periods gp
          join terms t on t.id = gp.term_id
          join classes c on c.term_id = t.id
          where c.id = (select class_id from student_fixture)
@@ -60,7 +61,7 @@ draft_id = (
         'ww',
         20,
         '40000000-0000-4000-8000-000000000303'
-    )->>'assessmentId'
+    )->>'id'
 )::uuid;
 
 select lives_ok($$
@@ -140,8 +141,13 @@ select ok(
     not has_function_privilege('anon', 'public.get_student_workspace_data(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'public.get_student_workspace_data(uuid)', 'execute')
     and not has_function_privilege('anon', 'public.link_synthetic_student_identity(text,text,text,text)', 'execute')
-    and not has_function_privilege('authenticated', 'public.link_synthetic_student_identity(text,text,text,text)', 'execute'),
-    'student RPC and operator linking cannot be called directly by browser roles'
+    and not has_function_privilege('authenticated', 'public.link_synthetic_student_identity(text,text,text,text)', 'execute')
+    and not has_function_privilege('anon', 'public.provision_confirmed_user(text,text,text,text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.provision_confirmed_user(text,text,text,text)', 'execute')
+    and has_function_privilege('service_role', 'public.get_student_workspace_data(uuid)', 'execute')
+    and has_function_privilege('service_role', 'public.link_synthetic_student_identity(text,text,text,text)', 'execute')
+    and has_function_privilege('service_role', 'public.provision_confirmed_user(text,text,text,text)', 'execute'),
+    'student and provisioning RPCs are restricted to the service role'
 );
 
 select * from finish();
