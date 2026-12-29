@@ -269,6 +269,61 @@ Open `/#/production`.
 6. Add a class, synthetic roster, and assessment, then enter scores.
 7. Refresh and confirm the normalized records are still present.
 
+### Link an existing synthetic student for sign-in
+
+This is an operator-only workflow for the synthetic-data pilot, not real
+student onboarding. A roster entry stores the student's class data but is not
+an Auth login. Public sign-up cannot link an existing roster entry, and the
+pilot does not send student invitations.
+
+1. In the teacher workspace, confirm the synthetic student is on a class roster
+   and note the test email. Use invented names, grades, and addresses only.
+2. In the same Supabase project's **Authentication > Users**, create an Auth
+   user with the matching email and a temporary password, or use an account
+   whose creation and control you have verified. Copy that user's **User UID**.
+   The Auth account must be confirmed. In this pilot, an operator may confirm a
+   test account manually; addresses such as `example.com` cannot receive email.
+3. In the same project's **SQL Editor**, run the query below after replacing
+   `YOUR_PROJECT_URL` with the project's Supabase URL, such as
+   `https://YOUR_PROJECT_REF.supabase.co`, and `AUTH_USER_UID` with the UID
+   copied for this student. Use the URL without a trailing slash. Check both
+   values for every student.
+
+   ```sql
+   select public.link_synthetic_student_identity(
+     'YOUR_PROJECT_URL/auth/v1',
+     a.id::text,
+     a.email,
+     p.display_name
+   )
+   from auth.users a
+   join public.app_users p on lower(p.email) = lower(a.email)
+   where a.id = 'AUTH_USER_UID'::uuid
+     and a.email_confirmed_at is not null
+     and p.is_synthetic_profile = true
+     and p.auth_subject is null;
+   ```
+
+   Despite starting with `select`, this query **updates the roster profile**.
+   It links one account and preserves the existing student ID and class data.
+   A successful link returns one JSON row. Do not share its contents or the
+   temporary password in logs or chat.
+4. Sign in with the student's Auth email and password. If already signed in,
+   sign out and back in to reload the profile. The student sees only their own
+   released grades and feedback.
+
+Run the link once per student, not once per login. If the query returns zero
+rows, no link was made: check the project and UID, matching email, Auth
+confirmation, and whether the roster profile is still synthetic and unlinked.
+An already-linked student will also return zero rows. The function raises
+`account_invite_required` if the profile is not a student roster member.
+
+Pilot email confirmation can be disabled, so an email match alone does **not**
+prove who controls an account. Never link an account just because its email
+matches; verify that the operator created or controls the intended test account.
+Do not use this workflow for real students or put passwords or service-role
+keys in frontend code or documentation.
+
 ## State, conflicts, and resets
 
 - `localStorage` key: `gradebook-demo-v3`

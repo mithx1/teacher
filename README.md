@@ -105,7 +105,8 @@ Important limits:
 - A roster entry is a development application record, not a Supabase student
   account.
 - Roster import does not send invitation email. Existing synthetic roster rows
-  can only be linked to temporary student logins by a project operator.
+  can only be linked to temporary student logins by a project operator; see
+  [the development guide](docs/development.md#link-an-existing-synthetic-student-for-sign-in).
 - Public sign-up cannot claim or link to an existing synthetic student row.
 - The unsigned **View as Student** switch is only a simulation. Operator-linked
   synthetic students can sign in to view released grades; roster invitations
