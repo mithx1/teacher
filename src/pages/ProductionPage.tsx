@@ -75,15 +75,18 @@ export function ProductionPage() {
         onRecover={requestPasswordRecovery}
         onSignIn={async (email, password) => {
           setError('');
-          setSession(await signIn(email, password));
-          navigate('/teacher', { replace: true });
+          const nextSession = await signIn(email, password);
+          setSession(nextSession);
+          const nextProfile = await loadProductionProfile(nextSession);
+          navigate(nextProfile.isStudent ? '/student' : '/teacher', { replace: true });
         }}
         onSignUp={async (displayName, email, password) => {
           setError('');
           const created = await signUp(displayName, email, password);
           if (!created) return false;
           setSession(created);
-          navigate('/teacher', { replace: true });
+          const nextProfile = await loadProductionProfile(created);
+          navigate(nextProfile.isStudent ? '/student' : '/teacher', { replace: true });
           return true;
         }}
       />
@@ -117,7 +120,15 @@ export function ProductionPage() {
       </div>
       <Status message={status} />
       {error && <p className="error-text" role="alert">{error}</p>}
-      {loadingSession || databaseStatus === 'loading' ? (
+      {profile?.isStudent ? (
+        <section className="card">
+          <h2>Student grade view is ready</h2>
+          <p>See your released grades, feedback and running quarter totals.</p>
+          <Link to="/student" className="react-aria-Button primary">
+            Open my grades
+          </Link>
+        </section>
+      ) : loadingSession || databaseStatus === 'loading' ? (
         <p>Loading workspace…</p>
       ) : databaseError ? (
         <p className="error-text" role="alert">{databaseError}</p>

@@ -37,6 +37,7 @@ describe('production school admin access', () => {
       displayName: 'School Admin',
       email: 'admin@example.invalid',
       isSchoolAdmin: true,
+      isStudent: false,
     });
     mocks.loadWorkspaces.mockReset().mockResolvedValue([]);
     container = document.createElement('div');

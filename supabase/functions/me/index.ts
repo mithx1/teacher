@@ -64,7 +64,38 @@ export async function handleMeRequest(
       console.error('Invalid school admin membership response');
       return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
     }
-    return json({ ...result, isSchoolAdmin: memberships.length > 0 }, { headers });
+    const studentUrl = new URL(`${service.supabaseUrl}/rest/v1/workspace_members`);
+    studentUrl.searchParams.set('select', 'user_id');
+    studentUrl.searchParams.set('user_id', `eq.${result.id}`);
+    studentUrl.searchParams.set('role', 'eq.student');
+    studentUrl.searchParams.set('limit', '1');
+    const studentResponse = await deps.fetch(studentUrl, { headers: service.headers });
+    if (!studentResponse.ok) {
+      console.error('Failed to load student membership', studentResponse.status);
+      return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
+    }
+    let studentMemberships: unknown;
+    try {
+      studentMemberships = await studentResponse.json();
+    } catch (error) {
+      console.error('Failed to parse student membership', error);
+      return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
+    }
+    if (
+      !Array.isArray(studentMemberships) ||
+      !studentMemberships.every((membership: unknown) =>
+        typeof membership === 'object' && membership !== null &&
+        'user_id' in membership && typeof membership.user_id === 'string'
+      )
+    ) {
+      console.error('Invalid student membership response');
+      return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
+    }
+    return json({
+      ...result,
+      isSchoolAdmin: memberships.length > 0,
+      isStudent: studentMemberships.length > 0,
+    }, { headers });
   } catch (error) {
     console.error('Unhandled /me request failure', error);
     return json({ error: 'internal_error' }, { status: 500, headers });

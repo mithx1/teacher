@@ -6,6 +6,7 @@ import {
   loadProductionProfile,
   loadTeacherWorkspace,
   markPilotAttendance,
+  studentWorkspaceToState,
   teacherWorkspaceToState,
 } from './production';
 
@@ -35,6 +36,7 @@ describe('production errors', () => {
       displayName: 'Teacher',
       email: 'teacher@example.com',
       isSchoolAdmin: false,
+      isStudent: false,
     }), { status: 200 }));
     vi.stubGlobal('fetch', response);
     const session = {
@@ -187,6 +189,47 @@ describe('production errors', () => {
 });
 
 describe('teacher workspace mapping', () => {
+  it('maps released student records without retaining draft assessments', () => {
+    const state = studentWorkspaceToState({
+      student: {
+        id: 'student-1',
+        displayName: 'Ana Reyes',
+        email: 'ana@example.invalid',
+        firstName: 'Ana',
+        middleName: null,
+        lastName: 'Reyes',
+      },
+      classes: [{
+        id: 'class-1',
+        subject: 'Mathematics 9',
+        section: 'Rizal',
+        schoolYear: '2026-2027',
+        schemeId: 'deped-jhs-math-sci',
+        periods: [{ id: 'period-1', name: 'Quarter 1' }],
+        assessments: [{
+          id: 'assessment-1',
+          periodId: 'period-1',
+          title: 'Quiz 1',
+          categoryId: 'ww',
+          maxPoints: 20,
+          createdAt: '2026-07-01T00:00:00Z',
+          releasedAt: '2026-07-02T00:00:00Z',
+          score: {
+            points: 18,
+            comment: 'Good work',
+            updatedAt: '2026-07-02T00:00:00Z',
+            updatedAfterReleaseAt: null,
+          },
+        }],
+      }],
+    });
+
+    expect(state.role).toBe('student');
+    expect(state.viewAsStudentId).toBe('student-1');
+    expect(state.assessments).toHaveLength(1);
+    expect(state.assessments[0].title).toBe('Quiz 1');
+  });
+
   it('maps normalized records into the existing teacher read models', () => {
     const state = teacherWorkspaceToState({
       workspaceId: 'workspace-1',

@@ -57,7 +57,9 @@ export function Layout() {
       </a>
       {!authPage && <div className="demo-banner" role="note">
         <span>
-          <strong>{productionMode ? 'Teacher pilot.' : 'Demo with fake data.'}</strong>{' '}
+          <strong>{productionMode
+            ? location.pathname.startsWith('/student') ? 'Student pilot.' : 'Teacher pilot.'
+            : 'Demo with fake data.'}</strong>{' '}
           {productionMode
             ? 'Use synthetic student names and addresses only during this pilot.'
             : 'Sign in on the production connection page to use your own development workspace.'}{' '}

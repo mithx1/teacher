@@ -7,8 +7,10 @@ import {
 } from '../api/auth';
 import {
   loadProductionProfile,
+  loadProductionStudentData,
   loadProductionWorkspaces,
   loadTeacherWorkspace,
+  studentWorkspaceToState,
   teacherWorkspaceToState,
   type ProductionWorkspace,
 } from '../api/production';
@@ -409,6 +411,14 @@ export function StoreProvider({
         const profile = await loadProductionProfile(session);
         if (cancelled) return;
         setSchoolAdmin(profile.isSchoolAdmin);
+        if (profile.isStudent) {
+          const studentData = await loadProductionStudentData(session);
+          if (cancelled) return;
+          usingProductionData.current = true;
+          dispatch({ type: 'hydrate', state: studentWorkspaceToState(studentData) });
+          setDatabaseStatus('saved');
+          return;
+        }
         const workspaces = await loadProductionWorkspaces(session);
         if (cancelled) return;
         if (workspaces.length === 0) {

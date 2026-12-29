@@ -14,7 +14,7 @@ export function StudentClassPage() {
 
 function StudentClass({ studentId }: { studentId: string }) {
   const { classId = '' } = useParams();
-  const { state, dispatch } = useStore();
+  const { state, dispatch, productionMode } = useStore();
   const cls = getClass(state, classId);
   const enrolled = cls?.studentIds.includes(studentId);
   // Snapshot of what was seen before this visit, so "New" badges stay visible while reading.
@@ -43,9 +43,11 @@ function StudentClass({ studentId }: { studentId: string }) {
       <PageHeading>
         {cls.subject} – {cls.section}
       </PageHeading>
-      <p>
-        <Link to="/student/attendance">View my attendance</Link>
-      </p>
+      {!productionMode && (
+        <p>
+          <Link to="/student/attendance">View my attendance</Link>
+        </p>
+      )}
       <PeriodSelect id="student-period" periods={cls.periods} value={periodId} onChange={setPeriodId} />
 
       <section className="grade-card" aria-labelledby="sofar-h">

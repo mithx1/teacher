@@ -17,6 +17,7 @@ const request = () => new Request('https://functions.example/me', {
 
 const deps = (
   membershipResponse: Response,
+  studentMembershipResponse: Response = new Response(JSON.stringify([]), { status: 200 }),
   membershipUrlSeen: (url: URL) => void = () => {},
 ): MeDependencies => ({
   resolveAppUser: async () => appUser,
@@ -35,7 +36,9 @@ const deps = (
       ? new URL(input.url)
       : new URL(input);
     membershipUrlSeen(url);
-    return membershipResponse;
+    return url.pathname.endsWith('/school_members')
+      ? membershipResponse
+      : studentMembershipResponse;
   },
   responseContext: () => ({
     origin: 'https://mithx1.github.io',
@@ -48,9 +51,13 @@ Deno.test('returns school admin status for an admin membership', async () => {
   let membershipUrl: URL | undefined;
   const response = await handleMeRequest(
     request(),
-    deps(new Response(JSON.stringify([{ user_id: appUser.id }]), { status: 200 }), (url) => {
-      membershipUrl = url;
-    }),
+    deps(
+      new Response(JSON.stringify([{ user_id: appUser.id }]), { status: 200 }),
+      new Response(JSON.stringify([]), { status: 200 }),
+      (url) => {
+        if (url.pathname.endsWith('/school_members')) membershipUrl = url;
+      },
+    ),
   );
 
   assert(response.status === 200, 'expected success');
@@ -69,6 +76,21 @@ Deno.test('returns false for a user without an admin membership', async () => {
   assert(response.status === 200, 'expected success');
   const body = await response.json();
   assert(body.isSchoolAdmin === false, 'expected non-admin status');
+});
+
+Deno.test('returns student status for a student membership', async () => {
+  const response = await handleMeRequest(
+    request(),
+    deps(
+      new Response(JSON.stringify([]), { status: 200 }),
+      new Response(JSON.stringify([{ user_id: appUser.id }]), { status: 200 }),
+    ),
+  );
+
+  assert(response.status === 200, 'expected success');
+  const body = await response.json();
+  assert(body.isSchoolAdmin === false, 'expected non-admin status');
+  assert(body.isStudent === true, 'expected student status');
 });
 
 Deno.test('returns 502 when the membership lookup fails', async () => {

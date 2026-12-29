@@ -5,19 +5,21 @@ import { useStore } from '../../data/store';
 
 export function StudentHome() {
   usePageTitle('My grades');
-  const { state } = useStore();
+  const { state, productionMode } = useStore();
   const student = state.students.find((s) => s.id === state.viewAsStudentId);
   if (!student) return <PageHeading>Choose a student</PageHeading>;
   const classes = studentClasses(state, student.id);
 
   return (
     <>
-      <PageHeading sub="Your released grades, feedback and attendance">Hi, {student.firstName}!</PageHeading>
-      <p>
-        <Link to="/student/attendance" className="react-aria-Button">
-          View my attendance
-        </Link>
-      </p>
+      <PageHeading sub="Your released grades and feedback">Hi, {student.firstName}!</PageHeading>
+      {!productionMode && (
+        <p>
+          <Link to="/student/attendance" className="react-aria-Button">
+            View my attendance
+          </Link>
+        </p>
+      )}
       {classes.length === 0 && <p>You're not in any classes yet.</p>}
       <ul className="cards">
         {classes.map((cls) => {

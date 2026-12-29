@@ -22,8 +22,11 @@ const SchoolAdminAttendancePage = lazy(() => import('./pages/admin/AttendancePag
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((module) => ({ default: module.ResetPasswordPage })));
 
 function Home() {
-  const { productionSession } = useStore();
-  return <Navigate to={productionSession ? '/teacher' : '/production'} replace />;
+  const { productionSession, state } = useStore();
+  return <Navigate
+    to={productionSession ? (state.role === 'student' ? '/student' : '/teacher') : '/production'}
+    replace
+  />;
 }
 
 function PrototypeOnly({ children }: { children: ReactNode }) {
@@ -34,6 +37,13 @@ function PrototypeOnly({ children }: { children: ReactNode }) {
 function AttendanceRoute() {
   const { productionMode } = useStore();
   return productionMode ? <PilotAttendancePage /> : <AttendancePage />;
+}
+
+function StudentAttendanceRoute() {
+  const { productionMode } = useStore();
+  return productionMode
+    ? <Navigate to="/student" replace />
+    : <StudentAttendancePage />;
 }
 
 export function App() {
@@ -65,9 +75,9 @@ export function AppRoutes() {
         <Route path="teacher/classes/:classId/assessments/:assessmentId" element={<AssessmentPage />} />
         <Route path="teacher/classes/:classId/roster" element={<RosterPage />} />
         <Route path="teacher/classes/:classId/scheme" element={<SchemePage />} />
-        <Route path="student" element={<PrototypeOnly><StudentHome /></PrototypeOnly>} />
-        <Route path="student/attendance" element={<PrototypeOnly><StudentAttendancePage /></PrototypeOnly>} />
-        <Route path="student/classes/:classId" element={<PrototypeOnly><StudentClassPage /></PrototypeOnly>} />
+        <Route path="student" element={<StudentHome />} />
+        <Route path="student/attendance" element={<StudentAttendanceRoute />} />
+        <Route path="student/classes/:classId" element={<StudentClassPage />} />
         <Route path="principal" element={<PrototypeOnly><PrincipalBehaviorPage /></PrototypeOnly>} />
         <Route path="*" element={<NotFound />} />
       </Route>

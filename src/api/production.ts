@@ -9,6 +9,42 @@ export interface ProductionProfile {
   displayName: string;
   email: string;
   isSchoolAdmin: boolean;
+  isStudent: boolean;
+}
+
+export interface ProductionStudentWorkspace {
+  student: {
+    id: string;
+    displayName: string;
+    email: string;
+    firstName: string | null;
+    middleName: string | null;
+    lastName: string | null;
+  };
+  classes: Array<{
+    id: string;
+    subject: string;
+    section: string;
+    schoolYear: string;
+    schemeId: string;
+    schemeOverride?: GradingScheme;
+    periods: Array<{ id: string; name: string }>;
+    assessments: Array<{
+      id: string;
+      periodId: string;
+      title: string;
+      categoryId: string;
+      maxPoints: number;
+      createdAt: string;
+      releasedAt: string | null;
+      score: {
+        points: number | null;
+        comment: string;
+        updatedAt: string;
+        updatedAfterReleaseAt: string | null;
+      } | null;
+    }>;
+  }>;
 }
 
 export interface ProductionAssessment {
@@ -26,7 +62,7 @@ export interface ProductionWorkspace {
 export interface TeacherWorkspace {
   workspaceId: string;
   name: string;
-  teacher: Omit<ProductionProfile, 'isSchoolAdmin'>;
+  teacher: Omit<ProductionProfile, 'isSchoolAdmin' | 'isStudent'>;
   classes: Array<{
     id: string;
     subject: string;
@@ -178,6 +214,9 @@ async function request<T>(
 
 export const loadProductionProfile = (session: AuthSession) =>
   request<ProductionProfile>(session, 'me');
+
+export const loadProductionStudentData = (session: AuthSession) =>
+  request<ProductionStudentWorkspace>(session, 'student-data', {}, true);
 
 export const loadProductionWorkspaces = (session: AuthSession) =>
   request<ProductionWorkspace[]>(session, 'workspaces');
@@ -428,6 +467,77 @@ export function teacherWorkspaceToState(workspace: TeacherWorkspace): DemoState 
     classes,
     assessments,
     teachers: [{ id: workspace.teacher.id, name: workspace.teacher.displayName }],
+    scores,
+    seen: {},
+    attendance: {},
+    behaviorReferrals: [],
+  };
+}
+export function studentWorkspaceToState(workspace: ProductionStudentWorkspace): DemoState {
+  const student = workspace.student;
+  const firstName = student.firstName ?? student.displayName.split(/\s+/)[0] ?? '';
+  const lastName = student.lastName ?? student.displayName.split(/\s+/).slice(1).join(' ');
+  const students: DemoState['students'] = [{
+    id: student.id,
+    firstName,
+    middleName: student.middleName ?? undefined,
+    lastName,
+    email: student.email,
+    status: 'active',
+  }];
+  const classes: DemoState['classes'] = [];
+  const assessments: DemoState['assessments'] = [];
+  const scores: DemoState['scores'] = {};
+
+  for (const cls of workspace.classes) {
+    classes.push({
+      id: cls.id,
+      subject: cls.subject,
+      section: cls.section,
+      schoolYear: cls.schoolYear,
+      schemeId: cls.schemeId,
+      schemeOverride: cls.schemeOverride,
+      periods: cls.periods,
+      autoRelease: false,
+      studentIds: [student.id],
+      teacherId: '',
+      room: '',
+      schedules: [],
+    });
+    for (const assessment of cls.assessments) {
+      if (!assessment.releasedAt) continue;
+      assessments.push({
+        id: assessment.id,
+        classId: cls.id,
+        periodId: assessment.periodId,
+        title: assessment.title,
+        categoryId: assessment.categoryId,
+        maxPoints: assessment.maxPoints,
+        createdAt: assessment.createdAt,
+        releasedAt: assessment.releasedAt,
+      });
+      if (assessment.score) {
+        scores[scoreKey(assessment.id, student.id)] = {
+          assessmentId: assessment.id,
+          studentId: student.id,
+          points: assessment.score.points,
+          comment: assessment.score.comment,
+          updatedAt: assessment.score.updatedAt,
+          updatedAfterReleaseAt: assessment.score.updatedAfterReleaseAt,
+        };
+      }
+    }
+  }
+
+  return {
+    version: 3,
+    role: 'student',
+    activeTeacherId: '',
+    viewAsStudentId: student.id,
+    students,
+    classes,
+    assessments,
+    teachers: [],
     scores,
     seen: {},
     attendance: {},

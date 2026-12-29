@@ -83,9 +83,9 @@ pilot, not a public production gradebook service:
 - backups, privacy controls, recovery, retention, and production operations have
   not been approved for real users.
 
-For now, use the live link with invented names and grades only. There is no
-student sign-in, invitation delivery, guardian access, or official school record
-workflow yet.
+For now, use the live link with invented names and grades only. Temporary
+student sign-in is limited to operator-linked synthetic roster rows. Invitation
+delivery, guardian access, and official school record workflows are not enabled.
 
 ### What a new demo account gets
 
@@ -104,17 +104,21 @@ Important limits:
 
 - A roster entry is a development application record, not a Supabase student
   account.
-- Roster import does not currently send an invitation email.
-- The unsigned **View as Student** switch is only a simulation. Signed-in
-  students and roster invitations are not enabled.
+- Roster import does not send invitation email. Existing synthetic roster rows
+  can only be linked to temporary student logins by a project operator.
+- Public sign-up cannot claim or link to an existing synthetic student row.
+- The unsigned **View as Student** switch is only a simulation. Operator-linked
+  synthetic students can sign in to view released grades; roster invitations
+  are not enabled.
 - The pilot saves scheduled attendance for the teacher's own classes. It does
   not share attendance between teachers or provide a student attendance view.
 - Behavior-referral records are not populated by the pilot.
 - Sign-out restores the unsigned browser demo without copying pilot records to
   `localStorage`.
 
-In short: the signed-in flow can validate the core teacher gradebook workflow,
-but it is not approved for real classes or student logins.
+In short: the signed-in flow can validate the teacher gradebook workflow and
+temporary synthetic student grades, but it is not approved for real classes or
+real student accounts.
 
 ## What to try
 
@@ -208,7 +212,7 @@ authorization. Do not treat either mode as ready for real student records.
 
 Not yet connected to persistence:
 
-- student invitation emails or independent student logins
+- student invitation emails or self-service account linking
 - cross-teacher or student attendance access, and saving behavior referrals in
   normalized production tables
 - production grade-release, quarter-lock, export, and
