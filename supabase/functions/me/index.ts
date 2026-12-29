@@ -1,8 +1,29 @@
 import { resolveAppUser, serviceRequest } from '../_shared/auth.ts';
+import type { AuthenticatedAppUser } from '../_shared/auth.ts';
 import { fetchWithTimeout, json, responseContext } from '../_shared/http.ts';
 
-Deno.serve(async (request) => {
-  const { headers, forbiddenOrigin } = responseContext(request);
+export interface MeDependencies {
+  resolveAppUser: (
+    request: Request,
+    headers: Record<string, string>,
+  ) => Promise<AuthenticatedAppUser | Response>;
+  serviceRequest: typeof serviceRequest;
+  fetch: typeof fetchWithTimeout;
+  responseContext: typeof responseContext;
+}
+
+const dependencies: MeDependencies = {
+  resolveAppUser,
+  serviceRequest,
+  fetch: fetchWithTimeout,
+  responseContext,
+};
+
+export async function handleMeRequest(
+  request: Request,
+  deps: MeDependencies = dependencies,
+) {
+  const { headers, forbiddenOrigin } = deps.responseContext(request);
   if (forbiddenOrigin) return json({ error: 'origin_not_allowed' }, { status: 403, headers });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET') {
@@ -13,15 +34,15 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const result = await resolveAppUser(request, headers);
+    const result = await deps.resolveAppUser(request, headers);
     if (result instanceof Response) return result;
-    const service = serviceRequest();
+    const service = deps.serviceRequest();
     const membershipUrl = new URL(`${service.supabaseUrl}/rest/v1/school_members`);
     membershipUrl.searchParams.set('select', 'user_id');
     membershipUrl.searchParams.set('user_id', `eq.${result.id}`);
     membershipUrl.searchParams.set('role', 'eq.admin');
     membershipUrl.searchParams.set('limit', '1');
-    const membershipResponse = await fetchWithTimeout(membershipUrl, { headers: service.headers });
+    const membershipResponse = await deps.fetch(membershipUrl, { headers: service.headers });
     if (!membershipResponse.ok) {
       console.error('Failed to load school admin membership', membershipResponse.status);
       return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
@@ -32,4 +53,6 @@ Deno.serve(async (request) => {
     console.error('Unhandled /me request failure', error);
     return json({ error: 'internal_error' }, { status: 500, headers });
   }
-});
+}
+
+if (import.meta.main) Deno.serve((request) => handleMeRequest(request));

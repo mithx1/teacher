@@ -1,0 +1,83 @@
+import { handleMeRequest, type MeDependencies } from './index.ts';
+
+const assert = (condition: boolean, message: string) => {
+  if (!condition) throw new Error(message);
+};
+
+const appUser = {
+  id: '30000000-0000-4000-8000-000000000102',
+  displayName: 'School Admin',
+  email: 'school-admin@example.invalid',
+};
+
+const request = () => new Request('https://functions.example/me', {
+  method: 'GET',
+  headers: { authorization: 'Bearer test-token', origin: 'https://mithx1.github.io' },
+});
+
+const deps = (
+  membershipResponse: Response,
+  membershipUrlSeen: (url: URL) => void = () => {},
+): MeDependencies => ({
+  resolveAppUser: async () => appUser,
+  serviceRequest: () => ({
+    supabaseUrl: 'https://project.example',
+    headers: {
+      apikey: 'service-key',
+      authorization: 'Bearer service-key',
+      'content-type': 'application/json',
+    },
+  }),
+  fetch: async (input) => {
+    const url = input instanceof URL
+      ? input
+      : input instanceof Request
+      ? new URL(input.url)
+      : new URL(input);
+    membershipUrlSeen(url);
+    return membershipResponse;
+  },
+  responseContext: () => ({
+    origin: 'https://mithx1.github.io',
+    headers: { 'access-control-allow-origin': 'https://mithx1.github.io' },
+    forbiddenOrigin: false,
+  }),
+});
+
+Deno.test('returns school admin status for an admin membership', async () => {
+  let membershipUrl: URL | undefined;
+  const response = await handleMeRequest(
+    request(),
+    deps(new Response(JSON.stringify([{ user_id: appUser.id }]), { status: 200 }), (url) => {
+      membershipUrl = url;
+    }),
+  );
+
+  assert(response.status === 200, 'expected success');
+  const body = await response.json();
+  assert(body.isSchoolAdmin === true, 'expected admin status');
+  assert(membershipUrl?.searchParams.get('user_id') === `eq.${appUser.id}`, 'expected user filter');
+  assert(membershipUrl?.searchParams.get('role') === 'eq.admin', 'expected admin role filter');
+});
+
+Deno.test('returns false for a user without an admin membership', async () => {
+  const response = await handleMeRequest(
+    request(),
+    deps(new Response(JSON.stringify([]), { status: 200 })),
+  );
+
+  assert(response.status === 200, 'expected success');
+  const body = await response.json();
+  assert(body.isSchoolAdmin === false, 'expected non-admin status');
+});
+
+Deno.test('returns 502 when the membership lookup fails', async () => {
+  const response = await handleMeRequest(
+    request(),
+    deps(new Response(null, { status: 500 })),
+  );
+
+  assert(response.status === 502, 'expected lookup failure');
+  const body = await response.json();
+  assert(body.error === 'profile_access_lookup_failed', 'expected stable error');
+});
