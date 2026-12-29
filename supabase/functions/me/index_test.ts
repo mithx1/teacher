@@ -81,3 +81,27 @@ Deno.test('returns 502 when the membership lookup fails', async () => {
   const body = await response.json();
   assert(body.error === 'profile_access_lookup_failed', 'expected stable error');
 });
+
+Deno.test('returns 502 when a successful membership lookup returns invalid JSON', async () => {
+  const response = await handleMeRequest(
+    request(),
+    deps(new Response('{', { status: 200 })),
+  );
+
+  assert(response.status === 502, 'expected lookup failure');
+  const body = await response.json();
+  assert(body.error === 'profile_access_lookup_failed', 'expected stable error');
+});
+
+Deno.test('returns 502 when a successful membership lookup returns invalid membership data', async () => {
+  for (const data of [{}, [null], [{ user_id: 123 }]]) {
+    const response = await handleMeRequest(
+      request(),
+      deps(new Response(JSON.stringify(data), { status: 200 })),
+    );
+
+    assert(response.status === 502, 'expected lookup failure');
+    const body = await response.json();
+    assert(body.error === 'profile_access_lookup_failed', 'expected stable error');
+  }
+});

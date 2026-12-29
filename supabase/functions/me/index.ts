@@ -47,7 +47,23 @@ export async function handleMeRequest(
       console.error('Failed to load school admin membership', membershipResponse.status);
       return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
     }
-    const memberships = await membershipResponse.json() as Array<{ user_id: string }>;
+    let memberships: unknown;
+    try {
+      memberships = await membershipResponse.json();
+    } catch (error) {
+      console.error('Failed to parse school admin membership', error);
+      return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
+    }
+    if (
+      !Array.isArray(memberships) ||
+      !memberships.every((membership: unknown) =>
+        typeof membership === 'object' && membership !== null &&
+        'user_id' in membership && typeof membership.user_id === 'string'
+      )
+    ) {
+      console.error('Invalid school admin membership response');
+      return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
+    }
     return json({ ...result, isSchoolAdmin: memberships.length > 0 }, { headers });
   } catch (error) {
     console.error('Unhandled /me request failure', error);
