@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 insert into app_users (id, email, display_name, auth_issuer, auth_subject) values
  ('40000000-0000-4000-8000-000000000101', 'student-teacher@example.invalid',
@@ -136,6 +136,12 @@ select is(
 select throws_ok($$
     select get_student_workspace_data('40000000-0000-4000-8000-000000000101')
 $$, 'P0001', 'student_enrollment_not_found', 'teacher identity cannot read student data');
+
+set local role service_role;
+select lives_ok($$
+    select user_id from public.workspace_members where role = 'student' limit 1
+$$, 'service role can look up student membership');
+reset role;
 
 select ok(
     not has_function_privilege('anon', 'public.get_student_workspace_data(uuid)', 'execute')
