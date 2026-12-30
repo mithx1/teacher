@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import {
   clearPilotAttendance,
   deletePilotSchedule,
@@ -169,7 +169,9 @@ export function PilotAttendancePage() {
                     <tbody>{students.map((student) => {
                       const record = data.records.find((item) => item.scheduleId === selected?.id && item.studentId === student.id);
                       return <tr key={student.id}>
-                        <th scope="row">{student.lastName}, {student.firstName}</th>
+                        <th scope="row">
+                          <Link to={`/teacher/classes/${cls.id}/students/${student.id}`}>{student.lastName}, {student.firstName}</Link>
+                        </th>
                         <td>
                           <div className="attendance-controls">
                             <fieldset className="pilot-attendance-options" disabled={busy || !canEditDate || !inTerm || !data.room}>

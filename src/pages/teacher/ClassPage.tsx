@@ -27,6 +27,7 @@ import { scoreKey } from '../../data/types';
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
 import { useSaveScore } from './useSaveScore';
+import { useProfileNavigation } from './useProfileNavigation';
 import type { Assessment, Score } from '../../data/types';
 
 export function ClassPage() {
@@ -37,6 +38,7 @@ export function ClassPage() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const saveScore = useSaveScore();
+  const { scoreAreaRef, trackSave, openProfile, clearFailure, onScoreChange } = useProfileNavigation(setError, setStatus);
   const [view, setView] = useState<'students' | 'list'>('students');
   usePageTitle(cls ? `${cls.subject} – ${cls.section}` : 'Class');
   if (!cls) return <NotFound />;
@@ -84,7 +86,7 @@ export function ClassPage() {
       {error && <p className="error-text" role="alert">{error}</p>}
       <Status message={status} />
 
-      <section aria-labelledby="assessments-h">
+      <section aria-labelledby="assessments-h" ref={scoreAreaRef}>
         <div className="section-head">
           <h2 id="assessments-h">Assignments · {periodName}</h2>
           <AddAssessment
@@ -117,6 +119,9 @@ export function ClassPage() {
             <Radio value="list">By category</Radio>
           </div>
         </RadioGroup>
+        {view === 'students' && assessments.length > 0 && (
+          <p className="muted small-text">Grades so far include draft scores. Students only see released ones.</p>
+        )}
         {view === 'students' ? (
           assessments.length === 0 ? (
             <p className="muted">No assignments yet.</p>
@@ -126,6 +131,7 @@ export function ClassPage() {
                 <thead>
                   <tr>
                     <th scope="col">Student</th>
+                    <th scope="col">Grade so far</th>
                     {newestFirst.map((a) => (
                       <th scope="col" key={a.id}>
                         <Link to={`/teacher/classes/${cls.id}/assessments/${a.id}`}>{a.title}</Link>
@@ -140,19 +146,25 @@ export function ClassPage() {
                   {students.map((s) => (
                     <tr key={s.id}>
                       <th scope="row">
-                        {s.lastName}, {s.firstName}
+                        <Link
+                          to={`/teacher/classes/${cls.id}/students/${s.id}`}
+                          onClick={(event) => void openProfile(event, `/teacher/classes/${cls.id}/students/${s.id}`)}
+                        >{s.lastName}, {s.firstName}</Link>
                         {s.status === 'invited' && <span className="muted small-text"> (invited)</span>}
                       </th>
+                      <td><strong>{teacherPeriodGrade(state, cls, periodId, s.id).grade ?? '–'}</strong></td>
                       {newestFirst.map((a) => (
                         <td key={a.id}>
                           <GridScoreCell
                             assessment={a}
                             studentName={fullName(s)}
                             score={state.scores[scoreKey(a.id, s.id)]}
+                            onScoreChange={onScoreChange}
+                            onUnchanged={() => clearFailure(scoreKey(a.id, s.id))}
                             onSave={async (points, comment) => {
                               setError('');
                               try {
-                                await saveScore(a.id, s.id, points, comment);
+                                await trackSave(scoreKey(a.id, s.id), saveScore(a.id, s.id, points, comment));
                                 setStatus(`Saved ${a.title} for ${fullName(s)}.`);
                               } catch (caught) {
                                 setError(errorMessage(caught));
@@ -252,7 +264,10 @@ export function ClassPage() {
                 return (
                   <tr key={s.id}>
                     <th scope="row">
-                      {s.lastName}, {s.firstName}
+                      <Link
+                        to={`/teacher/classes/${cls.id}/students/${s.id}`}
+                        onClick={(event) => void openProfile(event, `/teacher/classes/${cls.id}/students/${s.id}`)}
+                      >{s.lastName}, {s.firstName}</Link>
                       {s.status === 'invited' && <span className="muted small-text"> (invited)</span>}
                     </th>
                     {g.categories.map((c) => (
@@ -358,11 +373,15 @@ function GridScoreCell({
   assessment,
   studentName,
   score,
+  onScoreChange,
+  onUnchanged,
   onSave,
 }: {
   assessment: Assessment;
   studentName: string;
   score: Score | undefined;
+  onScoreChange: () => void;
+  onUnchanged: () => void;
   onSave: (points: number | null, comment: string) => Promise<void>;
 }) {
   const [points, setPoints] = useState(score?.points?.toString() ?? '');
@@ -373,15 +392,19 @@ function GridScoreCell({
   return (
     <TextField
       value={points}
-      onChange={setPoints}
+      onChange={(value) => { onScoreChange(); setPoints(value); }}
       onBlur={async () => {
-        if (invalid || saving || parsed === (score?.points ?? null)) return;
+        if (invalid || saving) return;
+        if (parsed === (score?.points ?? null)) {
+          onUnchanged();
+          return;
+        }
         setSaving(true);
         try {
           // The grid edits points only; keep any comment written on the assignment page.
           await onSave(parsed, score?.comment ?? '');
         } catch {
-          setPoints(score?.points?.toString() ?? '');
+          // The page displays the save error and keeps the entered value.
         } finally {
           setSaving(false);
         }

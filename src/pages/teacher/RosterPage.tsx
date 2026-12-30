@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Input, Label, Text, TextArea, TextField } from 'react-aria-components';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { errorMessage } from '../../api/http';
 import { addProductionStudents } from '../../api/production';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
@@ -115,7 +115,9 @@ export function RosterPage() {
               {students.map((s) => (
                 <tr key={s.id}>
                   <th scope="row">
-                    {s.lastName}, {[s.firstName, s.middleName].filter(Boolean).join(' ')}
+                    <Link to={`/teacher/classes/${cls.id}/students/${s.id}`}>
+                      {s.lastName}, {[s.firstName, s.middleName].filter(Boolean).join(' ')}
+                    </Link>
                   </th>
                   <td>{s.email}</td>
                   <td>

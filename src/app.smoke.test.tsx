@@ -7,10 +7,11 @@ import { AppRoutes } from './App';
 import { RouteErrorBoundary } from './components/Layout';
 import { StoreProvider } from './data/store';
 import { createDemoState } from './data/demoData';
+import type { DemoState } from './data/types';
 
-const render = async (path: string, activeTeacherId = 't1') => {
+const render = async (path: string, activeTeacherId = 't1', initialState: DemoState = createDemoState()) => {
   const stream = await renderToReadableStream(
-    <StoreProvider initialState={{ ...createDemoState(), activeTeacherId }}>
+    <StoreProvider initialState={{ ...initialState, activeTeacherId }}>
       <MemoryRouter initialEntries={[path]}>
         <AppRoutes />
       </MemoryRouter>
@@ -41,6 +42,7 @@ describe('routes render', () => {
     '/teacher/classes/math9-rizal/assessments/m-quiz1',
     '/teacher/classes/math9-rizal/attendance',
     '/teacher/classes/math9-rizal/roster',
+    '/teacher/classes/math9-rizal/students/s1',
     '/teacher/classes/math9-rizal/scheme',
     '/student',
     '/student/attendance',
@@ -104,6 +106,43 @@ describe('routes render', () => {
   it('does not show one teacher another teacher’s class route', async () => {
     expect(await render('/teacher/classes/eng9-rizal', 't1')).toContain('Page not found');
     expect(await render('/teacher/classes/math9-rizal', 't2')).toContain('Page not found');
+  });
+
+  it('limits student profiles to the teacher’s class and enrolled students', async () => {
+    const state = createDemoState();
+    state.classes[0].studentIds = state.classes[0].studentIds.filter((id) => id !== 's1');
+    expect(await render('/teacher/classes/math9-rizal/students/s1', 't1', state)).toContain('Page not found');
+    expect(await render('/teacher/classes/math9-rizal/students/unknown')).toContain('Page not found');
+    expect(await render('/teacher/classes/math9-rizal/students/s1', 't2')).toContain('Page not found');
+    expect(await render('/teacher/classes/eng9-rizal/students/s1', 't1')).toContain('Page not found');
+  });
+
+  it('links students from teacher class screens using the current class', async () => {
+    for (const path of [
+      '/teacher/classes/math9-rizal',
+      '/teacher/classes/math9-rizal/roster',
+      '/teacher/classes/math9-rizal/assessments/m-quiz1',
+      '/teacher/classes/math9-rizal/attendance',
+    ]) {
+      expect(await render(path)).toContain('href="/teacher/classes/math9-rizal/students/s1"');
+    }
+    const alerts = await render('/teacher/classes/eng9-rizal/attendance', 't2');
+    expect(alerts).toContain('href="/teacher/classes/eng9-rizal/students/s2"');
+  });
+
+  it('shows a loading state while the pilot workspace is being loaded', async () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => JSON.stringify({
+        accessToken: 'test', refreshToken: 'test', expiresAt: Date.now() + 60_000,
+      }),
+    });
+    try {
+      const html = await render('/teacher/classes/math9-rizal/students/s1');
+      expect(html).toContain('Loading student profile');
+      expect(html).not.toContain('Page not found');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('student view shows only released work, with "so far" context and markers', async () => {

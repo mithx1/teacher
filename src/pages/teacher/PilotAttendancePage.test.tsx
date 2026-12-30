@@ -128,6 +128,7 @@ describe('teacher pilot attendance', () => {
 
     const student = createDemoState().students.find((item) => item.id === 's1')!;
     const row = [...container.querySelectorAll('tbody tr')].find((item) => item.textContent?.includes(student.lastName))!;
+    expect(row.querySelector('a')?.getAttribute('href')).toBe('/teacher/classes/math9-rizal/students/s1');
     await act(async () => row.querySelector<HTMLInputElement>('input[type="radio"]')?.click());
     expect(actions.find((item) => item.action === 'markAttendance')).toMatchObject({
       studentId: student.id, status: 'present', date: '2026-11-30',

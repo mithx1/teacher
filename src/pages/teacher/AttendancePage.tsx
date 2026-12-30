@@ -126,7 +126,7 @@ export function AttendancePage() {
                   key={`${alert.class.id}:${alert.occurrenceStartTime}:${alert.student.id}`}
                   className="warning"
                 >
-                  <strong>{fullName(alert.student)}</strong>
+                  <strong><Link to={`/teacher/classes/${cls.id}/students/${alert.student.id}`}>{fullName(alert.student)}</Link></strong>
                   <span>
                     {' '}
                     — {labels[alert.status]} in {alert.class.subject} at {alert.occurrenceStartTime}
@@ -207,7 +207,9 @@ export function AttendancePage() {
                 return (
                   <tr key={student.id}>
                     <th scope="row">
-                      {student.lastName}, {student.firstName}
+                      <Link to={`/teacher/classes/${cls.id}/students/${student.id}`}>
+                        {student.lastName}, {student.firstName}
+                      </Link>
                     </th>
                     <td>
                       {schedule ? (

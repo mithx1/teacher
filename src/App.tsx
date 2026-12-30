@@ -9,6 +9,7 @@ const PilotAttendancePage = lazy(() => import('./pages/teacher/PilotAttendancePa
 const ClassPage = lazy(() => import('./pages/teacher/ClassPage').then((module) => ({ default: module.ClassPage })));
 const RosterPage = lazy(() => import('./pages/teacher/RosterPage').then((module) => ({ default: module.RosterPage })));
 const SchemePage = lazy(() => import('./pages/teacher/SchemePage').then((module) => ({ default: module.SchemePage })));
+const StudentProfilePage = lazy(() => import('./pages/teacher/StudentProfilePage').then((module) => ({ default: module.StudentProfilePage })));
 const TeacherHome = lazy(() => import('./pages/teacher/TeacherHome').then((module) => ({ default: module.TeacherHome })));
 const TeacherBehaviorPage = lazy(() => import('./pages/teacher/BehaviorPage').then((module) => ({ default: module.TeacherBehaviorPage })));
 const PrincipalBehaviorPage = lazy(() => import('./pages/principal/BehaviorPage').then((module) => ({ default: module.PrincipalBehaviorPage })));
@@ -77,6 +78,7 @@ export function AppRoutes() {
         />
         <Route path="teacher/classes/:classId/assessments/:assessmentId" element={<AssessmentPage />} />
         <Route path="teacher/classes/:classId/roster" element={<RosterPage />} />
+        <Route path="teacher/classes/:classId/students/:studentId" element={<StudentProfilePage />} />
         <Route path="teacher/classes/:classId/scheme" element={<SchemePage />} />
         <Route path="student" element={<StudentHome />} />
         <Route path="student/attendance" element={<StudentAttendanceRoute />} />

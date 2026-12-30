@@ -9,6 +9,7 @@ import { scoreKey, type Assessment, type Score, type Student } from '../../data/
 import { NotFound } from '../NotFound';
 import { errorMessage } from '../../api/http';
 import { useSaveScore } from './useSaveScore';
+import { useProfileNavigation } from './useProfileNavigation';
 
 export function AssessmentPage() {
   const { classId = '', assessmentId = '' } = useParams();
@@ -16,6 +17,7 @@ export function AssessmentPage() {
   const saveScore = useSaveScore();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const { scoreAreaRef, trackSave, openProfile, clearFailure, onScoreChange } = useProfileNavigation(setError, setStatus);
   const cls = getTeacherClass(state, classId);
   const assessment = state.assessments.find((a) => a.id === assessmentId && a.classId === classId);
   usePageTitle(assessment?.title ?? 'Assignment');
@@ -75,20 +77,24 @@ export function AssessmentPage() {
       <Status message={status} />
 
       <p className="muted small-text">Scores save when you leave a field. Comments are optional and released with the score.</p>
-      <ul className="score-list">
+      <ul className="score-list" ref={(element) => { scoreAreaRef.current = element; }}>
         {students.map((s) => (
           <ScoreRow
             key={s.id}
             assessment={assessment}
             student={s}
             score={state.scores[scoreKey(assessment.id, s.id)]}
+            onScoreChange={onScoreChange}
+            onOpenProfile={openProfile}
+            onUnchanged={() => clearFailure(scoreKey(assessment.id, s.id))}
             onSave={async (points, comment) => {
               setError('');
               try {
-                await saveScore(assessment.id, s.id, points, comment);
+                await trackSave(scoreKey(assessment.id, s.id), saveScore(assessment.id, s.id, points, comment));
                 setStatus(`Saved for ${fullName(s)}.`);
               } catch (caught) {
                 setError(errorMessage(caught));
+                throw caught;
               }
             }}
           />
@@ -102,11 +108,17 @@ function ScoreRow({
   assessment,
   student,
   score,
+  onScoreChange,
+  onOpenProfile,
+  onUnchanged,
   onSave,
 }: {
   assessment: Assessment;
   student: Student;
   score: Score | undefined;
+  onScoreChange: () => void;
+  onOpenProfile: ReturnType<typeof useProfileNavigation>['openProfile'];
+  onUnchanged: () => void;
   onSave: (points: number | null, comment: string) => Promise<void>;
 }) {
   const [points, setPoints] = useState(score?.points?.toString() ?? '');
@@ -122,11 +134,16 @@ function ScoreRow({
   const commit = async () => {
     if (error || saveInFlight.current) return;
     const changed = parsed !== (score?.points ?? null) || comment.trim() !== (score?.comment ?? '');
-    if (!changed) return;
+    if (!changed) {
+      onUnchanged();
+      return;
+    }
     saveInFlight.current = true;
     setSaving(true);
     try {
       await onSave(parsed, comment.trim());
+    } catch {
+      // The page displays the save error and keeps the entered values.
     } finally {
       saveInFlight.current = false;
       setSaving(false);
@@ -137,7 +154,10 @@ function ScoreRow({
     <li>
       <fieldset className="score-row">
         <legend>
-          {fullName(student)}
+          <Link
+            to={`/teacher/classes/${assessment.classId}/students/${student.id}`}
+            onClick={(event) => void onOpenProfile(event, `/teacher/classes/${assessment.classId}/students/${student.id}`)}
+          >{fullName(student)}</Link>
           {score?.updatedAfterReleaseAt && (
             <>
               {' '}
@@ -147,7 +167,7 @@ function ScoreRow({
         </legend>
         <TextField
           value={points}
-          onChange={setPoints}
+          onChange={(value) => { onScoreChange(); setPoints(value); }}
           onBlur={commit}
           inputMode="decimal"
           isInvalid={Boolean(error)}
@@ -160,7 +180,7 @@ function ScoreRow({
         </TextField>
         <TextField
           value={comment}
-          onChange={setComment}
+          onChange={(value) => { onScoreChange(); setComment(value); }}
           onBlur={commit}
           isDisabled={saving}
           className="react-aria-TextField comment-field"
