@@ -1,6 +1,6 @@
-import { Component, Suspense, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button, Label, Radio, RadioGroup } from 'react-aria-components';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useStore } from '../data/store';
 import { fullName } from '../data/selectors';
 import type { Role } from '../data/types';
@@ -16,7 +16,6 @@ export function Layout() {
     databaseWorkspaces,
     databaseWorkspaceId,
     schoolAdmin,
-    principal,
     chooseDatabaseWorkspace,
   } = useStore();
   const navigate = useNavigate();
@@ -30,10 +29,14 @@ export function Layout() {
       ? 'principal'
       : 'teacher';
   const mainRef = useRef<HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const teacherClasses = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
+  const studentClasses = state.classes.filter((cls) => cls.studentIds.includes(state.viewAsStudentId));
 
   const switchRole = (value: string) => {
     const next = value as Role;
     dispatch({ type: 'setRole', role: next });
+    setMenuOpen(false);
     navigate(next === 'principal' ? '/principal' : next === 'teacher' ? '/teacher' : '/student');
   };
 
@@ -107,12 +110,6 @@ export function Layout() {
           <Link className="small-text" to="/production">
             {productionMode ? 'Account' : 'Sign in for teacher pilot'}
           </Link>
-          {productionMode && schoolAdmin && (
-            <Link className="small-text" to="/admin/attendance">School admin attendance</Link>
-          )}
-          {productionMode && principal && (
-            <Link className="small-text" to="/principal">Behavior referrals</Link>
-          )}
         </div>
       </div>}
       <header className={`app-header${authPage ? ' auth-header' : ''}`}>
@@ -120,48 +117,113 @@ export function Layout() {
           Gradebook {!authPage && <span className="brand-tag">prototype</span>}
         </p>
         {!authPage && (
-        <div className="view-controls">
-          {!productionMode && (
-            <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
-              <Label>View as</Label>
-              <div className="segmented">
-                <Radio value="teacher">Teacher</Radio>
-                <Radio value="principal">Principal</Radio>
-                <Radio value="student">Student</Radio>
-              </div>
-            </RadioGroup>
-          )}
-          {role === 'teacher' && !productionMode && (
-            <label className="student-picker">
-              <span>Teacher</span>
-              <select
-                value={state.activeTeacherId}
-                onChange={(e) => dispatch({ type: 'setActiveTeacher', teacherId: e.target.value })}
-              >
-                {state.teachers.map((teacher) => (
-                  <option key={teacher.id} value={teacher.id}>
-                    {teacher.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {role === 'student' && !productionMode && (
-            <label className="student-picker">
-              <span>Student</span>
-              <select
-                value={state.viewAsStudentId}
-                onChange={(e) => dispatch({ type: 'viewAsStudent', studentId: e.target.value })}
-              >
-                {state.students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {fullName(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
+          <>
+            <Button
+              className="menu-toggle"
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={menuOpen}
+              aria-controls="app-navigation"
+              onPress={() => setMenuOpen((open) => !open)}
+            >
+              <span className="menu-icon" aria-hidden="true"><span /></span>
+              <span>Menu</span>
+            </Button>
+            <div id="app-navigation" className="app-menu" hidden={!menuOpen}>
+              <nav aria-label="Main navigation" className="app-nav">
+                {schoolAdmin ? (
+                  <NavLink className="app-nav-link" to="/admin/attendance" onClick={() => setMenuOpen(false)}>
+                    School admin attendance
+                  </NavLink>
+                ) : role === 'principal' ? (
+                  <NavLink className="app-nav-link" to="/principal" end onClick={() => setMenuOpen(false)}>
+                    Behavior referrals
+                  </NavLink>
+                ) : role === 'student' ? (
+                  <>
+                    <NavLink className="app-nav-link" to="/student" end onClick={() => setMenuOpen(false)}>
+                      My grades
+                    </NavLink>
+                    {!productionMode && (
+                      <NavLink className="app-nav-link" to="/student/attendance" onClick={() => setMenuOpen(false)}>
+                        My attendance
+                      </NavLink>
+                    )}
+                    {studentClasses.map((cls) => (
+                      <NavLink
+                        key={cls.id}
+                        className="app-nav-link app-nav-link-nested"
+                        to={`/student/classes/${cls.id}`}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {cls.subject} – {cls.section}
+                      </NavLink>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <NavLink className="app-nav-link" to="/teacher" end onClick={() => setMenuOpen(false)}>
+                      My classes
+                    </NavLink>
+                    <NavLink className="app-nav-link" to="/teacher/behavior" onClick={() => setMenuOpen(false)}>
+                      Behavior referrals
+                    </NavLink>
+                    {teacherClasses.map((cls) => (
+                      <NavLink
+                        key={cls.id}
+                        className="app-nav-link app-nav-link-nested"
+                        to={`/teacher/classes/${cls.id}`}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {cls.subject} – {cls.section}
+                      </NavLink>
+                    ))}
+                  </>
+                )}
+              </nav>
+              {!productionMode && (
+                <div className="view-controls">
+                  <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
+                    <Label>View as</Label>
+                    <div className="segmented">
+                      <Radio value="teacher">Teacher</Radio>
+                      <Radio value="principal">Principal</Radio>
+                      <Radio value="student">Student</Radio>
+                    </div>
+                  </RadioGroup>
+                  {role === 'teacher' && (
+                    <label className="student-picker">
+                      <span>Teacher</span>
+                      <select
+                        value={state.activeTeacherId}
+                        onChange={(e) => dispatch({ type: 'setActiveTeacher', teacherId: e.target.value })}
+                      >
+                        {state.teachers.map((teacher) => (
+                          <option key={teacher.id} value={teacher.id}>
+                            {teacher.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {role === 'student' && (
+                    <label className="student-picker">
+                      <span>Student</span>
+                      <select
+                        value={state.viewAsStudentId}
+                        onChange={(e) => dispatch({ type: 'viewAsStudent', studentId: e.target.value })}
+                      >
+                        {state.students.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {fullName(s)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
         )}
       </header>
       <main id="main" ref={mainRef} tabIndex={-1}>

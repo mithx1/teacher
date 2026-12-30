@@ -21,6 +21,14 @@ const render = async (path: string, activeTeacherId = 't1') => {
 };
 
 describe('routes render', () => {
+  it('shows the accessible navigation toggle and teacher dashboard overview', async () => {
+    const html = await render('/teacher');
+    expect(html).toContain('aria-label="Open navigation menu"');
+    expect(html).toContain('aria-controls="app-navigation"');
+    expect(html).toContain('Main navigation');
+    expect(html).toContain('aria-label="Teaching overview"');
+  });
+
   it.each([
     '/teacher',
     '/teacher/behavior',

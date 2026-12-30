@@ -34,6 +34,11 @@ export function TeacherHome() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const classes = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
+  const classIds = new Set(classes.map((cls) => cls.id));
+  const studentSeats = classes.reduce((total, cls) => total + cls.studentIds.length, 0);
+  const draftCount = state.assessments.filter((assessment) => (
+    classIds.has(assessment.classId) && !assessment.releasedAt
+  )).length;
   if (productionMode && schoolAdmin) return <Navigate to="/admin/attendance" replace />;
   if (productionMode && principal) return <Navigate to="/principal" replace />;
   return (
@@ -41,6 +46,23 @@ export function TeacherHome() {
       <PageHeading sub={productionMode ? 'Your database workspace' : 'School year 2026–2027'}>
         My classes
       </PageHeading>
+      <section className="overview-grid" aria-label="Teaching overview">
+        <article className="overview-card">
+          <span>Classes</span>
+          <strong>{classes.length}</strong>
+          <span className="muted">Assigned to you</span>
+        </article>
+        <article className="overview-card">
+          <span>Student seats</span>
+          <strong>{studentSeats}</strong>
+          <span className="muted">Across your classes</span>
+        </article>
+        <article className="overview-card">
+          <span>Draft assignments</span>
+          <strong>{draftCount}</strong>
+          <span className="muted">Awaiting release</span>
+        </article>
+      </section>
       <div className="section-head">
         <h2>Classes</h2>
         {productionMode && databaseStatus === 'saved' && productionSession && databaseWorkspaceId && (
