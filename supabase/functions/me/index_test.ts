@@ -52,7 +52,7 @@ Deno.test('returns school admin status for an admin membership', async () => {
   const response = await handleMeRequest(
     request(),
     deps(
-      new Response(JSON.stringify([{ user_id: appUser.id }]), { status: 200 }),
+      new Response(JSON.stringify([{ user_id: appUser.id, role: 'admin' }]), { status: 200 }),
       new Response(JSON.stringify([]), { status: 200 }),
       (url) => {
         if (url.pathname.endsWith('/school_members')) membershipUrl = url;
@@ -63,8 +63,20 @@ Deno.test('returns school admin status for an admin membership', async () => {
   assert(response.status === 200, 'expected success');
   const body = await response.json();
   assert(body.isSchoolAdmin === true, 'expected admin status');
+  assert(body.isPrincipal === false, 'expected an admin not to be a principal');
   assert(membershipUrl?.searchParams.get('user_id') === `eq.${appUser.id}`, 'expected user filter');
-  assert(membershipUrl?.searchParams.get('role') === 'eq.admin', 'expected admin role filter');
+});
+
+Deno.test('returns principal status without admin status for a principal membership', async () => {
+  const response = await handleMeRequest(
+    request(),
+    deps(new Response(JSON.stringify([{ user_id: appUser.id, role: 'principal' }]), { status: 200 })),
+  );
+
+  assert(response.status === 200, 'expected success');
+  const body = await response.json();
+  assert(body.isPrincipal === true, 'expected principal status');
+  assert(body.isSchoolAdmin === false, 'expected a principal not to be an admin');
 });
 
 Deno.test('returns false for a user without an admin membership', async () => {

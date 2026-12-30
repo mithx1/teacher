@@ -28,7 +28,7 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno test supabase/functions/
-      - run: deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts supabase/functions/student-data/index.ts supabase/functions/student-read-state/index.ts
+      - run: deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts supabase/functions/student-data/index.ts supabase/functions/student-read-state/index.ts supabase/functions/behavior-referrals/index.ts
       - name: Verify Docker
         run: docker info
       - name: Start local Supabase

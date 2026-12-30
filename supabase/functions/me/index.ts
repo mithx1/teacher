@@ -38,30 +38,30 @@ export async function handleMeRequest(
     if (result instanceof Response) return result;
     const service = deps.serviceRequest();
     const membershipUrl = new URL(`${service.supabaseUrl}/rest/v1/school_members`);
-    membershipUrl.searchParams.set('select', 'user_id');
+    membershipUrl.searchParams.set('select', 'user_id,role');
     membershipUrl.searchParams.set('user_id', `eq.${result.id}`);
-    membershipUrl.searchParams.set('role', 'eq.admin');
-    membershipUrl.searchParams.set('limit', '1');
+    membershipUrl.searchParams.set('role', 'in.(admin,principal)');
     const membershipResponse = await deps.fetch(membershipUrl, { headers: service.headers });
     if (!membershipResponse.ok) {
-      console.error('Failed to load school admin membership', membershipResponse.status);
+      console.error('Failed to load school membership', membershipResponse.status);
       return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
     }
     let memberships: unknown;
     try {
       memberships = await membershipResponse.json();
     } catch (error) {
-      console.error('Failed to parse school admin membership', error);
+      console.error('Failed to parse school membership', error);
       return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
     }
     if (
       !Array.isArray(memberships) ||
       !memberships.every((membership: unknown) =>
         typeof membership === 'object' && membership !== null &&
-        'user_id' in membership && typeof membership.user_id === 'string'
+        'user_id' in membership && typeof membership.user_id === 'string' &&
+        'role' in membership && typeof membership.role === 'string'
       )
     ) {
-      console.error('Invalid school admin membership response');
+      console.error('Invalid school membership response');
       return json({ error: 'profile_access_lookup_failed' }, { status: 502, headers });
     }
     const studentUrl = new URL(`${service.supabaseUrl}/rest/v1/workspace_members`);
@@ -93,7 +93,8 @@ export async function handleMeRequest(
     }
     return json({
       ...result,
-      isSchoolAdmin: memberships.length > 0,
+      isSchoolAdmin: memberships.some((membership) => membership.role === 'admin'),
+      isPrincipal: memberships.some((membership) => membership.role === 'principal'),
       isStudent: studentMemberships.length > 0,
     }, { headers });
   } catch (error) {
