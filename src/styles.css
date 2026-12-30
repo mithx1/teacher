@@ -355,6 +355,12 @@ summary { cursor: pointer; font-weight: 600; color: var(--primary); min-height: 
 }
 .referral-timeline p { margin: 0.25rem 0; }
 .principal-action { border-top: 1px solid var(--border); padding-top: 0.75rem; margin-top: 0.75rem; }
+.referral-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.referral-actions, .referral-refresh { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.75rem 0; }
+.referral-actions:empty { display: none; }
+.referral-feedback { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+.referral-refresh p { margin: 0; }
+.plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .checkbox-field { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.75rem 0; font-weight: 600; }
 .checkbox-field input { min-height: auto; margin-top: 0.25rem; }
 

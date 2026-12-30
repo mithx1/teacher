@@ -22,11 +22,11 @@ vi.mock('../api/production', () => ({
 }));
 
 function StoreStatus() {
-  const { databaseStatus, schoolAdmin } = useStore();
-  return <p>{databaseStatus}:{String(schoolAdmin)}</p>;
+  const { databaseStatus, schoolAdmin, principal } = useStore();
+  return <p>{databaseStatus}:{String(schoolAdmin)}:{String(principal)}</p>;
 }
 
-describe('production school admin access', () => {
+describe('production school roles', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -59,6 +59,26 @@ describe('production school admin access', () => {
       await Promise.resolve();
     });
 
-    expect(container.textContent).toBe('admin:true');
+    expect(container.textContent).toBe('admin:true:false');
+  });
+
+  it('opens principal access even though sign-up created a teacher workspace', async () => {
+    mocks.loadWorkspaces.mockResolvedValue([{ id: 'workspace-1', name: 'Principal workspace' }]);
+    mocks.loadProfile.mockResolvedValue({
+      id: 'principal',
+      displayName: 'Principal',
+      email: 'principal@example.invalid',
+      isSchoolAdmin: false,
+      isPrincipal: true,
+      isStudent: false,
+    });
+    await act(async () => {
+      root.render(<StoreProvider><StoreStatus /></StoreProvider>);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toBe('principal:false:true');
   });
 });

@@ -9,3 +9,17 @@ export function schoolLocalDate() {
     parts.find((part) => part.type === type)?.value ?? '';
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
+
+/** Reads a datetime-local value as Philippine time (UTC+8, no daylight saving). */
+export const schoolDateTimeToIso = (value: string) =>
+  new Date(`${value}:00+08:00`).toISOString();
+
+export const formatSchoolDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-PH', {
+    timeZone: 'Asia/Manila',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });

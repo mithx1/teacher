@@ -323,11 +323,12 @@ const StoreContext = createContext<{
   productionSession: AuthSession | null;
   reloadProduction: () => Promise<boolean>;
   storageError: boolean;
-  databaseStatus: 'off' | 'loading' | 'choose' | 'saved' | 'admin' | 'error';
+  databaseStatus: 'off' | 'loading' | 'choose' | 'saved' | 'admin' | 'principal' | 'error';
   databaseError: string;
   databaseWorkspaces: ProductionWorkspace[];
   databaseWorkspaceId: string;
   schoolAdmin: boolean;
+  principal: boolean;
   chooseDatabaseWorkspace: (workspaceId: string) => void;
 } | null>(null);
 
@@ -360,12 +361,13 @@ export function StoreProvider({
   const [workspaceId, setWorkspaceId] = useState('');
   const [workspaces, setWorkspaces] = useState<ProductionWorkspace[]>([]);
   const [databaseStatus, setDatabaseStatus] = useState<
-    'off' | 'loading' | 'choose' | 'saved' | 'admin' | 'error'
+    'off' | 'loading' | 'choose' | 'saved' | 'admin' | 'principal' | 'error'
   >(
     session ? 'loading' : 'off',
   );
   const [databaseError, setDatabaseError] = useState('');
   const [schoolAdmin, setSchoolAdmin] = useState(false);
+  const [principal, setPrincipal] = useState(false);
   const connectionRevision = useRef(0);
   const usingProductionData = useRef(Boolean(session));
 
@@ -394,6 +396,7 @@ export function StoreProvider({
     setDatabaseError('');
     if (!session) {
       setSchoolAdmin(false);
+      setPrincipal(false);
       setDatabaseStatus('off');
       if (usingProductionData.current) {
         usingProductionData.current = false;
@@ -404,6 +407,7 @@ export function StoreProvider({
 
     usingProductionData.current = true;
     setSchoolAdmin(false);
+    setPrincipal(false);
     dispatch({ type: 'hydrate', state: createTeacherLoadingState() });
     setDatabaseStatus('loading');
     void (async () => {
@@ -411,12 +415,18 @@ export function StoreProvider({
         const profile = await loadProductionProfile(session);
         if (cancelled) return;
         setSchoolAdmin(profile.isSchoolAdmin);
+        setPrincipal(Boolean(profile.isPrincipal));
         if (profile.isStudent) {
           const studentData = await loadProductionStudentData(session);
           if (cancelled) return;
           usingProductionData.current = true;
           dispatch({ type: 'hydrate', state: studentWorkspaceToState(studentData) });
           setDatabaseStatus('saved');
+          return;
+        }
+        // Sign-up gives every account a teacher workspace, so check the role first.
+        if (profile.isPrincipal) {
+          setDatabaseStatus('principal');
           return;
         }
         const workspaces = await loadProductionWorkspaces(session);
@@ -497,6 +507,7 @@ export function StoreProvider({
         databaseWorkspaces: workspaces,
         databaseWorkspaceId: workspaceId,
         schoolAdmin,
+        principal,
         chooseDatabaseWorkspace,
       }}
     >

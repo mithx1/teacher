@@ -1,5 +1,6 @@
 import { refreshAuthSession, type AuthSession } from './auth';
 import { fetchWithTimeout } from './http';
+import type { NewPilotReferral, PilotReferral, ReferralAction } from './referrals';
 import type { DemoState } from '../data/types';
 import { scoreKey } from '../data/types';
 import type { GradingScheme } from '../grading/types';
@@ -9,6 +10,7 @@ export interface ProductionProfile {
   displayName: string;
   email: string;
   isSchoolAdmin: boolean;
+  isPrincipal: boolean;
   isStudent: boolean;
 }
 
@@ -63,7 +65,7 @@ export interface ProductionWorkspace {
 export interface TeacherWorkspace {
   workspaceId: string;
   name: string;
-  teacher: Omit<ProductionProfile, 'isSchoolAdmin' | 'isStudent'>;
+  teacher: Omit<ProductionProfile, 'isSchoolAdmin' | 'isPrincipal' | 'isStudent'>;
   classes: Array<{
     id: string;
     subject: string;
@@ -112,8 +114,21 @@ const endpoint = (name: string) => {
   return `${url}/functions/v1/${name}`;
 };
 
+const referralErrors: Record<string, string> = {
+  invalid_referral: 'Check the report details. The time of the incident cannot be in the future.',
+  referral_note_required: 'Write a note before saving this step.',
+  principal_forbidden: 'You do not have principal permission for this action.',
+  referral_action_forbidden: 'You do not have permission for this step.',
+  referral_not_found_or_forbidden: 'This case is not available to your account.',
+  student_not_enrolled: 'This student is no longer active in the class. Refresh the page and check the roster.',
+  principal_not_configured: 'Your school has no principal account yet, so nobody would receive this report. Nothing was submitted. Contact the principal directly.',
+  referral_changed: 'This case changed since you opened it. Check the latest details, then try again.',
+  referral_visit_open: 'Mark the student as returned, or cancel the visit, before closing this case.',
+  referral_request_failed: 'Referrals could not be loaded. Try again in a moment.',
+};
+
 const inFlightReads = new Map<string, Promise<unknown>>();
-const unknownWriteOutcome =
+export const unknownWriteOutcome =
   'The change may still be processing or may already have been saved. Wait, then refresh and check before trying again.';
 
 async function request<T>(
@@ -187,6 +202,9 @@ async function request<T>(
       }
       if (error?.error === 'score_save_rejected') {
         throw new Error('The score was not saved. Check that it is within range and the student is still enrolled.');
+      }
+      if (error?.error && Object.hasOwn(referralErrors, error.error)) {
+        throw new Error(referralErrors[error.error]);
       }
       if (error?.error === 'teacher_operation_rejected') {
         throw new Error('The change was not accepted. Check the details and try again.');
@@ -417,6 +435,34 @@ export const clearPilotAttendance = (
   session: AuthSession,
   input: { classId: string; scheduleId: string; date: string; studentId: string },
 ) => productionTeacherAction<object>(session, 'clearAttendance', input);
+
+export const loadPilotReferrals = (session: AuthSession, view: 'teacher' | 'principal') =>
+  request<PilotReferral[]>(session, `behavior-referrals?view=${view}`, {}, true);
+
+export const loadStudentOfficeNotice = (session: AuthSession) =>
+  request<{ goToOffice: boolean }>(session, 'behavior-referrals?view=student', {}, true);
+
+const writePilotReferral = (session: AuthSession, body: Record<string, unknown>) =>
+  request<PilotReferral>(session, 'behavior-referrals', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+export const submitPilotReferral = (session: AuthSession, input: NewPilotReferral) =>
+  writePilotReferral(session, { operation: 'submit', ...input });
+
+export const actOnPilotReferral = (
+  session: AuthSession,
+  input: {
+    referralId: string;
+    eventId: string;
+    action: ReferralAction;
+    note: string;
+    /** Latest entry on screen, so a case is not closed over information nobody read. */
+    lastEventId?: string;
+  },
+) => writePilotReferral(session, { operation: 'act', ...input });
 
 export function teacherWorkspaceToState(workspace: TeacherWorkspace): DemoState {
   const students = new Map<string, DemoState['students'][number]>();

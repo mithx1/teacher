@@ -16,6 +16,7 @@ export function Layout() {
     databaseWorkspaces,
     databaseWorkspaceId,
     schoolAdmin,
+    principal,
     chooseDatabaseWorkspace,
   } = useStore();
   const navigate = useNavigate();
@@ -58,7 +59,7 @@ export function Layout() {
       {!authPage && <div className="demo-banner" role="note">
         <span>
           <strong>{productionMode
-            ? location.pathname.startsWith('/student') ? 'Student pilot.' : 'Teacher pilot.'
+            ? role === 'student' ? 'Student pilot.' : role === 'principal' ? 'Principal pilot.' : 'Teacher pilot.'
             : 'Demo with fake data.'}</strong>{' '}
           {productionMode
             ? 'Use synthetic student names and addresses only during this pilot.'
@@ -67,6 +68,8 @@ export function Layout() {
             ? 'Workspace data is loaded from the database.'
             : databaseStatus === 'admin'
               ? 'School admin access is ready.'
+              : databaseStatus === 'principal'
+                ? 'Principal access is ready.'
               : databaseStatus === 'loading'
                 ? 'Loading workspace data…'
                 : databaseStatus === 'choose'
@@ -106,6 +109,9 @@ export function Layout() {
           </Link>
           {productionMode && schoolAdmin && (
             <Link className="small-text" to="/admin/attendance">School admin attendance</Link>
+          )}
+          {productionMode && principal && (
+            <Link className="small-text" to="/principal">Behavior referrals</Link>
           )}
         </div>
       </div>}

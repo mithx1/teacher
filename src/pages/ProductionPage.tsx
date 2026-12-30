@@ -140,6 +140,14 @@ export function ProductionPage() {
             Open school admin attendance
           </Link>
         </section>
+      ) : databaseStatus === 'principal' ? (
+        <section className="card">
+          <h2>Principal access is ready</h2>
+          <p>Review behavior referrals for the synthetic-data pilot school.</p>
+          <Link to="/principal" className="react-aria-Button primary">
+            Open behavior referrals
+          </Link>
+        </section>
       ) : databaseWorkspaces.length === 0 ? (
         <p className="warning">No teacher workspaces were returned for this account.</p>
       ) : (

@@ -1,11 +1,14 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import type { AuthSession } from '../../api/auth';
+import { loadStudentOfficeNotice } from '../../api/production';
 import { Badge, PageHeading, usePageTitle } from '../../components/common';
 import { currentPeriodId, studentClasses, studentClassView } from '../../data/selectors';
 import { useStore } from '../../data/store';
 
 export function StudentHome() {
   usePageTitle('My grades');
-  const { state, productionMode } = useStore();
+  const { state, productionMode, productionSession } = useStore();
   const student = state.students.find((s) => s.id === state.viewAsStudentId);
   if (!student) return <PageHeading>Choose a student</PageHeading>;
   const classes = studentClasses(state, student.id);
@@ -13,6 +16,7 @@ export function StudentHome() {
   return (
     <>
       <PageHeading sub="Your released grades and feedback">Hi, {student.firstName}!</PageHeading>
+      {productionSession && <OfficeNotice session={productionSession} />}
       {!productionMode && (
         <p>
           <Link to="/student/attendance" className="react-aria-Button">
@@ -54,5 +58,33 @@ export function StudentHome() {
         })}
       </ul>
     </>
+  );
+}
+
+export function OfficeNotice({ session }: { session: AuthSession }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      if (document.visibilityState === 'hidden') return;
+      // The teacher also tells the student in person, so a failed check stays quiet.
+      void loadStudentOfficeNotice(session)
+        .then((notice) => { if (active) setVisible(notice.goToOffice); })
+        .catch(() => undefined);
+    };
+    load();
+    window.addEventListener('focus', load);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', load);
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [session]);
+
+  return (
+    <div role="status">
+      {visible && <p className="note"><strong>Please go to the principal’s office now.</strong></p>}
+    </div>
   );
 }

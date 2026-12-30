@@ -25,6 +25,7 @@ export function TeacherHome() {
     state,
     productionMode,
     schoolAdmin,
+    principal,
     productionSession,
     databaseStatus,
     databaseWorkspaceId,
@@ -34,6 +35,7 @@ export function TeacherHome() {
   const [error, setError] = useState('');
   const classes = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
   if (productionMode && schoolAdmin) return <Navigate to="/admin/attendance" replace />;
+  if (productionMode && principal) return <Navigate to="/principal" replace />;
   return (
     <>
       <PageHeading sub={productionMode ? 'Your database workspace' : 'School year 2026–2027'}>
@@ -66,19 +68,17 @@ export function TeacherHome() {
       </div>
       <Status message={status} />
       {error && <p className="error-text" role="alert">{error}</p>}
-      {!productionMode && (
-        <section className="referral-shortcut" aria-labelledby="referrals-h">
-          <div>
-            <h2 id="referrals-h">Behavior and office referrals</h2>
-            <p className="muted">
-              Submit a report to the principal and follow only the cases you created.
-            </p>
-          </div>
-          <Link to="/teacher/behavior" className="react-aria-Button primary">
-            View or add referral
-          </Link>
-        </section>
-      )}
+      <section className="referral-shortcut" aria-labelledby="referrals-h">
+        <div>
+          <h2 id="referrals-h">Behavior and office referrals</h2>
+          <p className="muted">
+            Submit a report to the principal and follow only the cases you created.
+          </p>
+        </div>
+        <Link to="/teacher/behavior" className="react-aria-Button primary">
+          View or add referral
+        </Link>
+      </section>
       <ul className="cards">
         {classes.map((c) => {
           const drafts = state.assessments.filter((a) => a.classId === c.id && !a.releasedAt).length;

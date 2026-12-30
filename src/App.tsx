@@ -1,5 +1,4 @@
 import { lazy } from 'react';
-import type { ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { useStore } from './data/store';
@@ -13,6 +12,8 @@ const SchemePage = lazy(() => import('./pages/teacher/SchemePage').then((module)
 const TeacherHome = lazy(() => import('./pages/teacher/TeacherHome').then((module) => ({ default: module.TeacherHome })));
 const TeacherBehaviorPage = lazy(() => import('./pages/teacher/BehaviorPage').then((module) => ({ default: module.TeacherBehaviorPage })));
 const PrincipalBehaviorPage = lazy(() => import('./pages/principal/BehaviorPage').then((module) => ({ default: module.PrincipalBehaviorPage })));
+const PilotBehaviorPage = lazy(() => import('./pages/teacher/PilotBehaviorPage').then((module) => ({ default: module.PilotBehaviorPage })));
+const PilotPrincipalPage = lazy(() => import('./pages/principal/PilotPrincipalPage').then((module) => ({ default: module.PilotPrincipalPage })));
 const StudentClassPage = lazy(() => import('./pages/student/StudentClassPage').then((module) => ({ default: module.StudentClassPage })));
 const StudentAttendancePage = lazy(() => import('./pages/student/StudentAttendancePage').then((module) => ({ default: module.StudentAttendancePage })));
 const StudentHome = lazy(() => import('./pages/student/StudentHome').then((module) => ({ default: module.StudentHome })));
@@ -29,9 +30,14 @@ function Home() {
   />;
 }
 
-function PrototypeOnly({ children }: { children: ReactNode }) {
+function TeacherBehaviorRoute() {
   const { productionMode } = useStore();
-  return productionMode ? <Navigate to="/teacher" replace /> : children;
+  return productionMode ? <PilotBehaviorPage /> : <TeacherBehaviorPage />;
+}
+
+function PrincipalRoute() {
+  const { productionMode } = useStore();
+  return productionMode ? <PilotPrincipalPage /> : <PrincipalBehaviorPage />;
 }
 
 function AttendanceRoute() {
@@ -63,10 +69,7 @@ export function AppRoutes() {
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="admin/attendance" element={<SchoolAdminAttendancePage />} />
         <Route path="teacher" element={<TeacherHome />} />
-        <Route
-          path="teacher/behavior"
-          element={<PrototypeOnly><TeacherBehaviorPage /></PrototypeOnly>}
-        />
+        <Route path="teacher/behavior" element={<TeacherBehaviorRoute />} />
         <Route path="teacher/classes/:classId" element={<ClassPage />} />
         <Route
           path="teacher/classes/:classId/attendance"
@@ -78,7 +81,7 @@ export function AppRoutes() {
         <Route path="student" element={<StudentHome />} />
         <Route path="student/attendance" element={<StudentAttendanceRoute />} />
         <Route path="student/classes/:classId" element={<StudentClassPage />} />
-        <Route path="principal" element={<PrototypeOnly><PrincipalBehaviorPage /></PrototypeOnly>} />
+        <Route path="principal" element={<PrincipalRoute />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
