@@ -16,7 +16,6 @@ import { createProductionClass } from '../../api/production';
 import { Badge, PageHeading, Status, usePageTitle } from '../../components/common';
 import { useStore } from '../../data/store';
 import { TEMPLATES } from '../../grading/templates';
-import { getClassScheme } from '../../data/selectors';
 import { errorMessage } from '../../api/http';
 
 export function TeacherHome() {
@@ -34,37 +33,14 @@ export function TeacherHome() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const classes = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
-  const classIds = new Set(classes.map((cls) => cls.id));
-  const studentSeats = classes.reduce((total, cls) => total + cls.studentIds.length, 0);
-  const draftCount = state.assessments.filter((assessment) => (
-    classIds.has(assessment.classId) && !assessment.releasedAt
-  )).length;
   if (productionMode && schoolAdmin) return <Navigate to="/admin/attendance" replace />;
   if (productionMode && principal) return <Navigate to="/principal" replace />;
   return (
     <>
-      <PageHeading sub={productionMode ? 'Your database workspace' : 'School year 2026–2027'}>
-        My classes
-      </PageHeading>
-      <section className="overview-grid" aria-label="Teaching overview">
-        <article className="overview-card">
-          <span>Classes</span>
-          <strong>{classes.length}</strong>
-          <span className="muted">Assigned to you</span>
-        </article>
-        <article className="overview-card">
-          <span>Student seats</span>
-          <strong>{studentSeats}</strong>
-          <span className="muted">Across your classes</span>
-        </article>
-        <article className="overview-card">
-          <span>Draft assignments</span>
-          <strong>{draftCount}</strong>
-          <span className="muted">Awaiting release</span>
-        </article>
-      </section>
-      <div className="section-head">
-        <h2>Classes</h2>
+      <div className="class-list-heading">
+        <PageHeading sub={productionMode ? 'Your database workspace' : 'School year 2026–2027'}>
+          My classes
+        </PageHeading>
         {productionMode && databaseStatus === 'saved' && productionSession && databaseWorkspaceId && (
           <AddClass
             onAdd={async (values, operationId) => {
@@ -88,59 +64,33 @@ export function TeacherHome() {
           />
         )}
       </div>
-      <Status message={status} />
+      {status && <Status message={status} />}
       {error && <p className="error-text" role="alert">{error}</p>}
-      <section className="referral-shortcut" aria-labelledby="referrals-h">
-        <div>
-          <h2 id="referrals-h">Behavior and office referrals</h2>
-          <p className="muted">
-            Submit a report to the principal and follow only the cases you created.
-          </p>
-        </div>
-        <Link to="/teacher/behavior" className="react-aria-Button primary">
-          View or add referral
-        </Link>
-      </section>
-      <ul className="cards">
+      <ul className="class-list" aria-label="Your classes">
         {classes.map((c) => {
           const drafts = state.assessments.filter((a) => a.classId === c.id && !a.releasedAt).length;
           return (
-            <li key={c.id} className="card">
-              <h2>
-                <Link to={`/teacher/classes/${c.id}`}>
-                  {c.subject} – {c.section}
+            <li key={c.id} className="class-list-item">
+              <div className="class-list-info">
+                <h2 className="class-name">{c.subject} – {c.section}</h2>
+                <span className="class-meta">{c.studentIds.length} students</span>
+              </div>
+              <div className="class-list-actions">
+                {drafts > 0 && <Badge tone="warn">{drafts} drafts</Badge>}
+                <Link
+                  className="class-open"
+                  to={`/teacher/classes/${c.id}`}
+                  aria-label={`Open gradebook for ${c.subject} – ${c.section}`}
+                >
+                  Open gradebook
                 </Link>
-              </h2>
-              <p className="muted">
-                {c.studentIds.length} students · {getClassScheme(c).name}
-              </p>
-              <p>
-                {c.autoRelease ? 'Scores are released automatically' : 'You release scores per assignment'}
-              </p>
-              {c.schedules.length > 0 && (
-                <p className="muted small-text">
-                  {c.schedules.map((schedule) => {
-                    const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][schedule.weekday];
-                    return `${day} ${schedule.startTime} · ${c.room}`;
-                  }).join(', ')}
-                </p>
-              )}
-              <Link to={`/teacher/classes/${c.id}/attendance`} className="react-aria-Button">
-                Take attendance
-              </Link>
-              {drafts > 0 && (
-                <p>
-                  <Badge tone="warn">
-                    {drafts} unreleased {drafts === 1 ? 'assignment' : 'assignments'}
-                  </Badge>
-                </p>
-              )}
+              </div>
             </li>
           );
         })}
       </ul>
       {productionMode && databaseStatus === 'saved' && databaseWorkspaceId && classes.length === 0 && (
-        <p>Create your first class to begin the test workflow.</p>
+        <p className="class-list-empty">Create your first class to begin the test workflow.</p>
       )}
     </>
   );

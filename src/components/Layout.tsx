@@ -30,8 +30,6 @@ export function Layout() {
       : 'teacher';
   const mainRef = useRef<HTMLElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const teacherClasses = state.classes.filter((cls) => cls.teacherId === state.activeTeacherId);
-  const studentClasses = state.classes.filter((cls) => cls.studentIds.includes(state.viewAsStudentId));
 
   const switchRole = (value: string) => {
     const next = value as Role;
@@ -43,6 +41,7 @@ export function Layout() {
   const reset = () => {
     if (window.confirm('Reset the demo? All changes you made will be lost.')) {
       dispatch({ type: 'reset' });
+      setMenuOpen(false);
       navigate('/teacher');
     }
   };
@@ -59,65 +58,47 @@ export function Layout() {
       >
         Skip to content
       </a>
-      {!authPage && <div className="demo-banner" role="note">
-        <span>
-          <strong>{productionMode
-            ? role === 'student' ? 'Student pilot.' : role === 'principal' ? 'Principal pilot.' : 'Teacher pilot.'
-            : 'Demo with fake data.'}</strong>{' '}
-          {productionMode
-            ? 'Use synthetic student names and addresses only during this pilot.'
-            : 'Sign in on the production connection page to use your own development workspace.'}{' '}
-          {databaseStatus === 'saved'
-            ? 'Workspace data is loaded from the database.'
-            : databaseStatus === 'admin'
-              ? 'School admin access is ready.'
-              : databaseStatus === 'principal'
-                ? 'Principal access is ready.'
-              : databaseStatus === 'loading'
-                ? 'Loading workspace data…'
-                : databaseStatus === 'choose'
-                  ? 'Choose the development workspace to open.'
-                  : databaseStatus === 'error'
-                    ? 'Workspace data could not be loaded.'
-                    : ''}
-        </span>
-        {storageError && (
-          <span className="warning">
-            <strong>Changes are not saved.</strong> Browser storage is blocked or full; reload will lose changes.
+      {!authPage && (
+        <div className="demo-banner" role="note">
+          <span>
+            <strong>{productionMode
+              ? role === 'student' ? 'Student pilot.' : role === 'principal' ? 'Principal pilot.' : 'Teacher pilot.'
+              : 'Demo with fake data.'}</strong>
+            {productionMode && ' Use synthetic student names and addresses only during this pilot.'}
           </span>
-        )}
-        {databaseError && <span className="error-text">{databaseError}</span>}
-        {databaseStatus === 'choose' && (
-          <label className="field-inline">
-            <span>Development workspace</span>
-            <select
-              value={databaseWorkspaceId}
-              onChange={(event) => chooseDatabaseWorkspace(event.target.value)}
-            >
-              <option value="">Choose a workspace</option>
-              {databaseWorkspaces.map((workspace) => (
-                <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
-              ))}
-            </select>
-          </label>
-        )}
-        <div className="demo-actions">
-          {!productionMode && (
-            <Button className="react-aria-Button small" onPress={reset}>
-              Reset demo
-            </Button>
+          {databaseStatus === 'saved' && <span className="demo-status">Workspace data loaded from the database.</span>}
+          {databaseStatus === 'admin' && <span className="demo-status">School admin access is ready.</span>}
+          {databaseStatus === 'principal' && <span className="demo-status">Principal access is ready.</span>}
+          {databaseStatus === 'loading' && <span className="demo-status" role="status">Loading workspace data…</span>}
+          {databaseStatus === 'error' && <span className="error-text">Workspace data could not be loaded.</span>}
+          {storageError && (
+            <span className="warning">
+              <strong>Changes are not saved.</strong> Browser storage is blocked or full; reload will lose changes.
+            </span>
           )}
-          <Link className="small-text" to="/production">
-            {productionMode ? 'Account' : 'Sign in for teacher pilot'}
-          </Link>
+          {databaseError && <span className="error-text">{databaseError}</span>}
+          {databaseStatus === 'choose' && (
+            <label className="field-inline">
+              <span>Development workspace</span>
+              <select
+                value={databaseWorkspaceId}
+                onChange={(event) => chooseDatabaseWorkspace(event.target.value)}
+              >
+                <option value="">Choose a workspace</option>
+                {databaseWorkspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
-      </div>}
-      <header className={`app-header${authPage ? ' auth-header' : ''}`}>
-        <p className="brand">
-          Gradebook {!authPage && <span className="brand-tag">prototype</span>}
-        </p>
-        {!authPage && (
-          <>
+      )}
+      <div className={`app-shell${authPage ? ' auth-shell' : ''}`}>
+        <header className={`app-header${authPage ? ' auth-header' : ''}`}>
+          <p className="brand">
+            Gradebook {!authPage && <span className="brand-tag">prototype</span>}
+          </p>
+          {!authPage && (
             <Button
               className="menu-toggle"
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -128,111 +109,103 @@ export function Layout() {
               <span className="menu-icon" aria-hidden="true"><span /></span>
               <span>Menu</span>
             </Button>
-            <div id="app-navigation" className="app-menu" hidden={!menuOpen}>
-              <nav aria-label="Main navigation" className="app-nav">
-                {schoolAdmin ? (
-                  <NavLink className="app-nav-link" to="/admin/attendance" onClick={() => setMenuOpen(false)}>
-                    School admin attendance
+          )}
+        </header>
+        {!authPage && (
+          <aside id="app-navigation" className={`app-menu${menuOpen ? ' is-open' : ''}`}>
+            <nav aria-label="Main navigation" className="app-nav">
+              {schoolAdmin ? (
+                <NavLink className="app-nav-link" to="/admin/attendance" onClick={() => setMenuOpen(false)}>
+                  School admin attendance
+                </NavLink>
+              ) : role === 'principal' ? (
+                <NavLink className="app-nav-link" to="/principal" end onClick={() => setMenuOpen(false)}>
+                  Behavior referrals
+                </NavLink>
+              ) : role === 'student' ? (
+                <>
+                  <NavLink className="app-nav-link" to="/student" end onClick={() => setMenuOpen(false)}>
+                    My grades
                   </NavLink>
-                ) : role === 'principal' ? (
-                  <NavLink className="app-nav-link" to="/principal" end onClick={() => setMenuOpen(false)}>
+                  {!productionMode && (
+                    <NavLink className="app-nav-link" to="/student/attendance" onClick={() => setMenuOpen(false)}>
+                      My attendance
+                    </NavLink>
+                  )}
+                </>
+              ) : (
+                <>
+                  <NavLink className="app-nav-link" to="/teacher" end onClick={() => setMenuOpen(false)}>
+                    My classes
+                  </NavLink>
+                  <NavLink className="app-nav-link" to="/teacher/behavior" onClick={() => setMenuOpen(false)}>
                     Behavior referrals
                   </NavLink>
-                ) : role === 'student' ? (
-                  <>
-                    <NavLink className="app-nav-link" to="/student" end onClick={() => setMenuOpen(false)}>
-                      My grades
-                    </NavLink>
-                    {!productionMode && (
-                      <NavLink className="app-nav-link" to="/student/attendance" onClick={() => setMenuOpen(false)}>
-                        My attendance
-                      </NavLink>
-                    )}
-                    {studentClasses.map((cls) => (
-                      <NavLink
-                        key={cls.id}
-                        className="app-nav-link app-nav-link-nested"
-                        to={`/student/classes/${cls.id}`}
-                        onClick={() => setMenuOpen(false)}
-                      >
-                        {cls.subject} – {cls.section}
-                      </NavLink>
-                    ))}
-                  </>
-                ) : (
-                  <>
-                    <NavLink className="app-nav-link" to="/teacher" end onClick={() => setMenuOpen(false)}>
-                      My classes
-                    </NavLink>
-                    <NavLink className="app-nav-link" to="/teacher/behavior" onClick={() => setMenuOpen(false)}>
-                      Behavior referrals
-                    </NavLink>
-                    {teacherClasses.map((cls) => (
-                      <NavLink
-                        key={cls.id}
-                        className="app-nav-link app-nav-link-nested"
-                        to={`/teacher/classes/${cls.id}`}
-                        onClick={() => setMenuOpen(false)}
-                      >
-                        {cls.subject} – {cls.section}
-                      </NavLink>
-                    ))}
-                  </>
-                )}
-              </nav>
-              {!productionMode && (
-                <div className="view-controls">
-                  <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
-                    <Label>View as</Label>
-                    <div className="segmented">
-                      <Radio value="teacher">Teacher</Radio>
-                      <Radio value="principal">Principal</Radio>
-                      <Radio value="student">Student</Radio>
-                    </div>
-                  </RadioGroup>
-                  {role === 'teacher' && (
-                    <label className="student-picker">
-                      <span>Teacher</span>
-                      <select
-                        value={state.activeTeacherId}
-                        onChange={(e) => dispatch({ type: 'setActiveTeacher', teacherId: e.target.value })}
-                      >
-                        {state.teachers.map((teacher) => (
-                          <option key={teacher.id} value={teacher.id}>
-                            {teacher.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {role === 'student' && (
-                    <label className="student-picker">
-                      <span>Student</span>
-                      <select
-                        value={state.viewAsStudentId}
-                        onChange={(e) => dispatch({ type: 'viewAsStudent', studentId: e.target.value })}
-                      >
-                        {state.students.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {fullName(s)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
+                </>
               )}
+            </nav>
+            {!productionMode && (
+              <div className="view-controls">
+                <RadioGroup value={role} onChange={switchRole} orientation="horizontal" className="role-switch">
+                  <Label>View as</Label>
+                  <div className="segmented">
+                    <Radio value="teacher">Teacher</Radio>
+                    <Radio value="principal">Principal</Radio>
+                    <Radio value="student">Student</Radio>
+                  </div>
+                </RadioGroup>
+                {role === 'teacher' && (
+                  <label className="student-picker">
+                    <span>Teacher</span>
+                    <select
+                      value={state.activeTeacherId}
+                      onChange={(e) => dispatch({ type: 'setActiveTeacher', teacherId: e.target.value })}
+                    >
+                      {state.teachers.map((teacher) => (
+                        <option key={teacher.id} value={teacher.id}>
+                          {teacher.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {role === 'student' && (
+                  <label className="student-picker">
+                    <span>Student</span>
+                    <select
+                      value={state.viewAsStudentId}
+                      onChange={(e) => dispatch({ type: 'viewAsStudent', studentId: e.target.value })}
+                    >
+                      {state.students.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {fullName(s)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
+            <div className="demo-actions">
+              {!productionMode && (
+                <Button className="react-aria-Button small" onPress={reset}>
+                  Reset demo
+                </Button>
+              )}
+              <Link className="small-text" to="/production">
+                {productionMode ? 'Account' : 'Sign in for teacher pilot'}
+              </Link>
             </div>
-          </>
+          </aside>
         )}
-      </header>
-      <main id="main" ref={mainRef} tabIndex={-1}>
-        <RouteErrorBoundary key={location.pathname}>
-          <Suspense fallback={<p role="status">Loading page…</p>}>
-            <RouteOutlet mainRef={mainRef} />
-          </Suspense>
-        </RouteErrorBoundary>
-      </main>
+        <main id="main" ref={mainRef} tabIndex={-1}>
+          <RouteErrorBoundary key={location.pathname}>
+            <Suspense fallback={<p role="status">Loading page…</p>}>
+              <RouteOutlet mainRef={mainRef} />
+            </Suspense>
+          </RouteErrorBoundary>
+        </main>
+      </div>
     </>
   );
 }
