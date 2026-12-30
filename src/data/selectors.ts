@@ -236,4 +236,9 @@ export function currentPeriodId(state: DemoState, cls: ClassRoom): string {
 }
 
 export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+  new Date(iso).toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });

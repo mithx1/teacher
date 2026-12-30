@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoState } from './demoData';
-import { studentClassView } from './selectors';
+import { formatDate, studentClassView } from './selectors';
 import { isValidDemoState, persistDemoState, reducer } from './store';
 import { copyTemplate } from '../grading/templates';
 
@@ -202,5 +202,9 @@ describe('demo store', () => {
         'm-quiz1:s1': { ...state.scores['m-quiz1:s1'], points: 999 },
       },
     })).toBe(false);
+  });
+
+  it('formats timestamps in the Philippine school time zone', () => {
+    expect(formatDate('2026-12-31T00:30:00.000Z')).toBe('Dec 31, 2026');
   });
 });
