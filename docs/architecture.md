@@ -196,13 +196,14 @@ limited to the server role.
 | `workspaces` | Return workspaces/classes/assessments the teacher may test |
 | `save-score` | Validate and transactionally save a normalized score plus audit event |
 | `teacher-operations` | Load a normalized teacher workspace and perform class, roster, assessment and synthetic pilot attendance operations |
+| `behavior-referrals` | Submit, list, and act on behavior referrals for the reporting teacher or the school principal; tell a student only whether to go to the office |
 | `student-data` | Load released grades and persisted seen timestamps for the linked synthetic student |
 | `student-read-state` | Persist seen timestamps for released assessments visible to the linked student |
 
 ## Relational data model
 
 The normalized schema implements the production score slice and the synthetic-data
-teacher attendance pilot. Behavior referrals remain prototype-only JSON data.
+teacher attendance and behavior-referral pilots.
 
 ```mermaid
 erDiagram
@@ -221,6 +222,9 @@ erDiagram
     CLASSES ||--o{ CLASS_SCHEDULES : has
     CLASS_SCHEDULES ||--o{ PERIOD_ATTENDANCE : receives
     APP_USERS ||--o{ PERIOD_ATTENDANCE : marks
+    CLASSES ||--o{ BEHAVIOR_REFERRALS : has
+    APP_USERS ||--o{ BEHAVIOR_REFERRALS : reported_in
+    BEHAVIOR_REFERRALS ||--|{ BEHAVIOR_REFERRAL_EVENTS : records
     GRADING_PERIODS ||--o{ ASSESSMENTS : groups
     ASSESSMENTS ||--o{ SCORES : receives
     APP_USERS ||--o{ SCORES : receives
@@ -239,6 +243,9 @@ Key safeguards in SQL:
 - score audit events are append-only
 - assessment creation, release, and auto-release changes are append-only
 - a score and audit event commit in the same transaction
+- behavior-referral tables have no direct API-role access; database functions
+  return only what the teacher, principal, or student may see
+- behavior-referral events are append-only
 - all application tables have row-level security enabled
 - business RPC functions are executable by the service role, not by public roles
 

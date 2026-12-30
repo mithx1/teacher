@@ -25,3 +25,4 @@ Lightweight MADR-style records. An ADR becomes Accepted only once the decision i
 | [ADR-019](0019-pilot-signup-without-email-confirmation.md) | Synthetic-data pilot sign-up skips email confirmation until custom SMTP is configured | Accepted | 2026-12-16 |
 | [ADR-020](0020-teacher-pilot-scheduled-attendance.md) | Teacher pilot stores scheduled attendance for each teacher's classes | Accepted for the synthetic-data pilot; production authorization remains open | 2026-12-17 |
 | [ADR-021](0021-teacher-attendance-edits-and-school-admin.md) | Teachers record attendance today; a school admin amends in-term attendance | Accepted for the synthetic-data pilot; production authorization remains open | 2026-12-23 |
+| [ADR-022](0022-pilot-principal-referrals.md) | Pilot behavior referrals track the case and the office visit separately | Accepted for the synthetic-data pilot; production authorization remains open | 2026-12-30 |

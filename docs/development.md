@@ -34,7 +34,7 @@ Backend checks used by CI:
 
 ```sh
 deno test supabase/functions/
-deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts
+deno check supabase/functions/me/index.ts supabase/functions/workspaces/index.ts supabase/functions/save-score/index.ts supabase/functions/teacher-operations/index.ts supabase/functions/behavior-referrals/index.ts
 npm run db:start
 npm run db:test
 ```
@@ -323,6 +323,30 @@ prove who controls an account. Never link an account just because its email
 matches; verify that the operator created or controls the intended test account.
 Do not use this workflow for real students or put passwords or service-role
 keys in frontend code or documentation.
+
+### Set up a principal
+
+This is an operator-only step for the synthetic-data pilot. Teachers cannot
+submit a behavior referral until the school has a principal.
+
+1. Create the principal's test account through `/#/production` and sign in once
+   so the application profile exists. Use an account you control, separate from
+   the teacher and school admin accounts.
+2. In the same project's **SQL Editor**, run this after replacing
+   `AUTH_USER_UID` with the account's **User UID**:
+
+   ```sql
+   insert into public.school_members (school_id, user_id, role)
+   select '10000000-0000-4000-8000-000000000021', p.id, 'principal'
+   from public.app_users p
+   where p.auth_subject = 'AUTH_USER_UID'
+   returning user_id;
+   ```
+
+3. One returned row means the role was added. Zero rows means the profile was
+   not found. A unique-constraint error means the school already has a principal
+   or the account already has a school role.
+4. Sign out and back in as the principal. The app opens `/#/principal`.
 
 ## State, conflicts, and resets
 

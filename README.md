@@ -113,7 +113,9 @@ Important limits:
   are not enabled.
 - The pilot saves scheduled attendance for the teacher's own classes. It does
   not share attendance between teachers or provide a student attendance view.
-- Behavior-referral records are not populated by the pilot.
+- Behavior referrals need an operator-provisioned principal; see
+  [the development guide](docs/development.md#set-up-a-principal). Nothing is
+  sent to guardians, and urgent cases still need a call or an escort.
 - Sign-out restores the unsigned browser demo without copying pilot records to
   `localStorage`.
 
@@ -208,14 +210,14 @@ authorization. Do not treat either mode as ready for real student records.
 | Draft/released and automatic release | Browser only | Normalized database records |
 | Student New/Updated read state | Browser simulation only | Seen timestamps persisted for linked synthetic students |
 | Scheduled attendance | Browser only, simulated sharing | Teacher's own classes, normalized database records |
-| Behavior referrals | Browser only | Not implemented |
+| Behavior referrals | Browser only | Teacher's own reports and the principal's cases, normalized database records |
 | Supabase Auth account/session | N/A | Session + application profile |
 
 Not yet connected to persistence:
 
 - student invitation emails or self-service account linking
-- cross-teacher or student attendance access, and saving behavior referrals in
-  normalized production tables
+- cross-teacher or student attendance access
+- guardian notification of behavior referrals
 - production grade-release, quarter-lock, export, and
   notification workflows
 
