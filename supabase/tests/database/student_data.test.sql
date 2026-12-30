@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(15);
 
 insert into app_users (id, email, display_name, auth_issuer, auth_subject) values
  ('40000000-0000-4000-8000-000000000101', 'student-teacher@example.invalid',
@@ -133,6 +133,36 @@ select is(
     'student read exposes the released assessment title'
 );
 
+select lives_ok($$
+    select mark_student_assessment_seen(
+        (select id from app_users where email = 'existing-student@example.invalid'),
+        array[(select released_id from student_fixture)]
+    )
+$$, 'linked student can mark a released assessment seen');
+
+select ok(
+    (
+        select get_student_workspace_data(id)->'classes'->0->'assessments'->0->>'seenAt'
+        from app_users
+        where email = 'existing-student@example.invalid'
+    ) is not null,
+    'student read returns persisted seen timestamps'
+);
+
+select throws_ok($$
+    select mark_student_assessment_seen(
+        (select id from app_users where email = 'existing-student@example.invalid'),
+        array[(select draft_id from student_fixture)]
+    )
+$$, 'P0001', 'assessment_not_visible', 'student cannot mark a draft assessment seen');
+
+select throws_ok($$
+    select mark_student_assessment_seen(
+        '40000000-0000-4000-8000-000000000101',
+        array[(select released_id from student_fixture)]
+    )
+$$, 'P0001', 'assessment_not_visible', 'teacher identity cannot mark student assessment read');
+
 select throws_ok($$
     select get_student_workspace_data('40000000-0000-4000-8000-000000000101')
 $$, 'P0001', 'student_enrollment_not_found', 'teacher identity cannot read student data');
@@ -151,6 +181,7 @@ select ok(
     and not has_function_privilege('anon', 'public.provision_confirmed_user(text,text,text,text)', 'execute')
     and not has_function_privilege('authenticated', 'public.provision_confirmed_user(text,text,text,text)', 'execute')
     and has_function_privilege('service_role', 'public.get_student_workspace_data(uuid)', 'execute')
+    and has_function_privilege('service_role', 'public.mark_student_assessment_seen(uuid,uuid[])', 'execute')
     and has_function_privilege('service_role', 'public.link_synthetic_student_identity(text,text,text,text)', 'execute')
     and has_function_privilege('service_role', 'public.provision_confirmed_user(text,text,text,text)', 'execute'),
     'student and provisioning RPCs are restricted to the service role'

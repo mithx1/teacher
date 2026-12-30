@@ -5,6 +5,8 @@ import { GradeExplanation } from '../../components/GradeExplanation';
 import { currentPeriodId, formatDate, getClass, getClassScheme, studentClassView } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { NotFound } from '../NotFound';
+import { markProductionStudentReadState } from '../../api/production';
+import { errorMessage } from '../../api/http';
 
 export function StudentClassPage() {
   const { state } = useStore();
@@ -14,7 +16,8 @@ export function StudentClassPage() {
 
 function StudentClass({ studentId }: { studentId: string }) {
   const { classId = '' } = useParams();
-  const { state, dispatch, productionMode } = useStore();
+  const { state, dispatch, productionMode, productionSession } = useStore();
+  const [readStateError, setReadStateError] = useState('');
   const cls = getClass(state, classId);
   const enrolled = cls?.studentIds.includes(studentId);
   // Snapshot of what was seen before this visit, so "New" badges stay visible while reading.
@@ -25,8 +28,17 @@ function StudentClass({ studentId }: { studentId: string }) {
   const view = cls && enrolled ? studentClassView(state, studentId, cls, periodId, seenBefore) : null;
   const ids = view?.items.map((i) => i.assessment.id).join(',') ?? '';
   useEffect(() => {
-    if (ids) dispatch({ type: 'markSeen', studentId, assessmentIds: ids.split(',') });
-  }, [ids, studentId, dispatch]);
+    if (!ids) return;
+    const assessmentIds = ids.split(',');
+    if (productionMode && productionSession) {
+      setReadStateError('');
+      void markProductionStudentReadState(productionSession, assessmentIds)
+        .then(() => dispatch({ type: 'markSeen', studentId, assessmentIds }))
+        .catch((caught: unknown) => setReadStateError(errorMessage(caught)));
+    } else {
+      dispatch({ type: 'markSeen', studentId, assessmentIds });
+    }
+  }, [ids, studentId, dispatch, productionMode, productionSession]);
 
   if (!cls || !view) return <NotFound />;
   const scheme = getClassScheme(cls);
@@ -43,6 +55,7 @@ function StudentClass({ studentId }: { studentId: string }) {
       <PageHeading>
         {cls.subject} – {cls.section}
       </PageHeading>
+      {readStateError && <p className="error-text" role="alert">{readStateError}</p>}
       {!productionMode && (
         <p>
           <Link to="/student/attendance">View my attendance</Link>

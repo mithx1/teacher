@@ -196,6 +196,8 @@ limited to the server role.
 | `workspaces` | Return workspaces/classes/assessments the teacher may test |
 | `save-score` | Validate and transactionally save a normalized score plus audit event |
 | `teacher-operations` | Load a normalized teacher workspace and perform class, roster, assessment and synthetic pilot attendance operations |
+| `student-data` | Load released grades and persisted seen timestamps for the linked synthetic student |
+| `student-read-state` | Persist seen timestamps for released assessments visible to the linked student |
 
 ## Relational data model
 

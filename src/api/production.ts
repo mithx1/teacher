@@ -37,6 +37,7 @@ export interface ProductionStudentWorkspace {
       maxPoints: number;
       createdAt: string;
       releasedAt: string | null;
+      seenAt?: string | null;
       score: {
         points: number | null;
         comment: string;
@@ -217,6 +218,20 @@ export const loadProductionProfile = (session: AuthSession) =>
 
 export const loadProductionStudentData = (session: AuthSession) =>
   request<ProductionStudentWorkspace>(session, 'student-data', {}, true);
+
+export const markProductionStudentReadState = (
+  session: AuthSession,
+  assessmentIds: string[],
+) =>
+  request<Array<{ assessmentId: string; seenAt: string }>>(
+    session,
+    'student-read-state',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ assessmentIds }),
+    },
+  );
 
 export const loadProductionWorkspaces = (session: AuthSession) =>
   request<ProductionWorkspace[]>(session, 'workspaces');
@@ -488,6 +503,7 @@ export function studentWorkspaceToState(workspace: ProductionStudentWorkspace): 
   const classes: DemoState['classes'] = [];
   const assessments: DemoState['assessments'] = [];
   const scores: DemoState['scores'] = {};
+  const seen: Record<string, Record<string, string>> = { [student.id]: {} };
 
   for (const cls of workspace.classes) {
     classes.push({
@@ -526,6 +542,9 @@ export function studentWorkspaceToState(workspace: ProductionStudentWorkspace): 
           updatedAfterReleaseAt: assessment.score.updatedAfterReleaseAt,
         };
       }
+      if (assessment.seenAt) {
+        seen[student.id][assessment.id] = assessment.seenAt;
+      }
     }
   }
 
@@ -539,7 +558,7 @@ export function studentWorkspaceToState(workspace: ProductionStudentWorkspace): 
     assessments,
     teachers: [],
     scores,
-    seen: {},
+    seen,
     attendance: {},
     behaviorReferrals: [],
   };

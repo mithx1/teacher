@@ -206,7 +206,7 @@ authorization. Do not treat either mode as ready for real student records.
 | Classes and assessments | Browser only | Normalized database records |
 | Scores and comments | Browser only | Normalized database records with audit events |
 | Draft/released and automatic release | Browser only | Normalized database records |
-| Student New/Updated read state | Browser simulation only | Not implemented |
+| Student New/Updated read state | Browser simulation only | Seen timestamps persisted for linked synthetic students |
 | Scheduled attendance | Browser only, simulated sharing | Teacher's own classes, normalized database records |
 | Behavior referrals | Browser only | Not implemented |
 | Supabase Auth account/session | N/A | Session + application profile |

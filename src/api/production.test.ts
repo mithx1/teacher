@@ -6,6 +6,7 @@ import {
   loadProductionProfile,
   loadTeacherWorkspace,
   markPilotAttendance,
+  markProductionStudentReadState,
   studentWorkspaceToState,
   teacherWorkspaceToState,
 } from './production';
@@ -186,6 +187,19 @@ describe('production errors', () => {
       studentId: 'student', status: 'absent',
     })).rejects.toThrow('only change attendance for today');
   });
+
+  it('marks only the supplied student assessments seen', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify([
+      { assessmentId: 'assessment-1', seenAt: '2026-12-30T00:00:00Z' },
+    ]), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(markProductionStudentReadState(session, ['assessment-1'])).resolves.toEqual([
+      { assessmentId: 'assessment-1', seenAt: '2026-12-30T00:00:00Z' },
+    ]);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({ assessmentIds: ['assessment-1'] });
+  });
 });
 
 describe('teacher workspace mapping', () => {
@@ -214,6 +228,7 @@ describe('teacher workspace mapping', () => {
           maxPoints: 20,
           createdAt: '2026-07-01T00:00:00Z',
           releasedAt: '2026-07-02T00:00:00Z',
+          seenAt: '2026-07-03T00:00:00Z',
           score: {
             points: 18,
             comment: 'Good work',
@@ -228,6 +243,7 @@ describe('teacher workspace mapping', () => {
     expect(state.viewAsStudentId).toBe('student-1');
     expect(state.assessments).toHaveLength(1);
     expect(state.assessments[0].title).toBe('Quiz 1');
+    expect(state.seen['student-1']['assessment-1']).toBe('2026-07-03T00:00:00Z');
   });
 
   it('maps normalized records into the existing teacher read models', () => {
