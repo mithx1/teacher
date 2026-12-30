@@ -22,7 +22,7 @@ export function parseBehaviorReferralInput(value: unknown): BehaviorReferralInpu
 
   if (body.operation === 'submit') {
     const {
-      referralId, classId, studentId, category, occurredAt,
+      referralId, classId, studentId, category, otherCategory, occurredAt,
       location, description, immediateAction, sendToOffice,
     } = body;
     if (
@@ -30,7 +30,9 @@ export function parseBehaviorReferralInput(value: unknown): BehaviorReferralInpu
       || typeof category !== 'string' || !categories.includes(category)
       || !isText(occurredAt, 40) || !/^\d{4}-\d{2}-\d{2}T.+(Z|[+-]\d{2}:\d{2})$/.test(occurredAt)
       || Number.isNaN(Date.parse(occurredAt))
-      || !isText(location, 120)
+      || (otherCategory !== undefined && (!isText(otherCategory, 120)
+        || (category !== 'other' && !!otherCategory.trim())))
+      || !isText(location, 120) || !location.trim()
       || !isText(description, 4000) || !description.trim()
       || !isText(immediateAction, 2000)
       || typeof sendToOffice !== 'boolean'
@@ -38,7 +40,7 @@ export function parseBehaviorReferralInput(value: unknown): BehaviorReferralInpu
     return {
       operation: 'submit',
       input: {
-        referralId, classId, studentId, category, occurredAt,
+        referralId, classId, studentId, category, otherCategory, occurredAt,
         location, description, immediateAction, sendToOffice,
       },
     };

@@ -115,7 +115,7 @@ const endpoint = (name: string) => {
 };
 
 const referralErrors: Record<string, string> = {
-  invalid_referral: 'Check the report details. The time of the incident cannot be in the future.',
+  invalid_referral: 'Check the report details. Enter a location and a time that is not in the future.',
   referral_note_required: 'Write a note before saving this step.',
   principal_forbidden: 'You do not have principal permission for this action.',
   referral_action_forbidden: 'You do not have permission for this step.',

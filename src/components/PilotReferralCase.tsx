@@ -144,7 +144,7 @@ export function PilotReferralCase({ referral, viewer, data }: CaseProps) {
       >
         <summary>Report and history<span className="sr-only"> for {referral.studentName}</span></summary>
         <dl className="referral-summary">
-          <div><dt>Behavior type</dt><dd>{referralCategories[referral.category] ?? referral.category}</dd></div>
+          <div><dt>Behavior type</dt><dd>{referralCategories[referral.category] ?? referral.category}{referral.category === 'other' && referral.otherCategory ? `: ${referral.otherCategory}` : ''}</dd></div>
           <div><dt>When it happened</dt><dd>{formatSchoolDateTime(referral.occurredAt)}</dd></div>
           {referral.location && <div><dt>Location</dt><dd>{referral.location}</dd></div>}
         </dl>

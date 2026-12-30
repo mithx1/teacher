@@ -182,5 +182,40 @@ select throws_ok($$ update behavior_referral_events set note = 'x' $$,
 select throws_ok($$ delete from behavior_referral_events $$,
  'P0001', 'behavior referral events are append-only', 'history cannot be deleted');
 
+create function pg_temp.submit_details(referral uuid, category text, other_category text, location text)
+returns jsonb language sql as $$
+ select submit_behavior_referral('40000000-0000-4000-8000-000000000101', jsonb_build_object(
+   'referralId', referral, 'classId', (select class_id from fixture),
+   'studentId', (select id from app_users where email = 'ref-student@example.invalid'),
+   'category', category, 'otherCategory', other_category, 'occurredAt', now() - interval '10 minutes',
+   'location', location, 'description', 'Details', 'immediateAction', '', 'sendToOffice', false));
+$$;
+select throws_ok($$ select pg_temp.submit_details('40000000-0000-4000-8000-000000000604',
+ 'other', 'Leaving class', '  ') $$, 'P0001', 'invalid_referral', 'new reports require a location');
+select is(pg_temp.submit_details('40000000-0000-4000-8000-000000000604',
+ 'other', ' Leaving class ', ' Hallway ')->>'otherCategory', 'Leaving class',
+ 'other behavior detail is saved and returned');
+select is(list_behavior_referrals('40000000-0000-4000-8000-000000000103', 'principal')
+ @> '[{"id":"40000000-0000-4000-8000-000000000604","otherCategory":"Leaving class","location":"Hallway"}]',
+ true, 'the principal sees the other detail and location');
+select is(list_behavior_referrals('40000000-0000-4000-8000-000000000101', 'teacher')
+ @> jsonb_build_array(jsonb_build_object('id', '40000000-0000-4000-8000-000000000604',
+   'classId', (select class_id from fixture),
+   'studentId', (select id from app_users where email = 'ref-student@example.invalid'))),
+ true, 'the reporting teacher can verify class and student on retry');
+select ok(not ((list_behavior_referrals('40000000-0000-4000-8000-000000000103', 'principal')->0) ?| array['classId', 'studentId']),
+ 'the principal view does not expose retry identifiers');
+select lives_ok($$ select pg_temp.submit_details('40000000-0000-4000-8000-000000000604',
+ 'other', ' Leaving class ', ' Hallway ') $$, 'retrying the same other detail succeeds');
+select throws_ok($$ select pg_temp.submit_details('40000000-0000-4000-8000-000000000604',
+ 'other', 'Different', ' Hallway ') $$, 'P0001', 'operation_target_mismatch',
+ 'retry cannot change the other detail');
+select throws_ok($$ select pg_temp.submit_details('40000000-0000-4000-8000-000000000605',
+ 'aggression', 'Detail', 'Hallway') $$, 'P0001', 'invalid_referral',
+ 'other details are rejected for other categories');
+update behavior_referrals set location = '' where id = '40000000-0000-4000-8000-000000000602';
+select lives_ok($$ select pg_temp.act('40000000-0000-4000-8000-000000000602', 'start_review') $$,
+ 'existing reports without a location can still be updated');
+
 select * from finish();
 rollback;

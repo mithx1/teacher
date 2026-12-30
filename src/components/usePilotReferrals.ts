@@ -96,7 +96,17 @@ export function usePilotReferrals(session: AuthSession | null, view: 'teacher' |
   const submit = (input: NewPilotReferral) =>
     write(
       (active) => submitPilotReferral(active, input),
-      (latest) => latest.some((item) => item.id === input.referralId),
+      (latest) => latest.some((item) =>
+        item.id === input.referralId
+        && item.classId === input.classId
+        && item.studentId === input.studentId
+        && item.category === input.category
+        && (item.otherCategory ?? '') === (input.otherCategory?.trim() ?? '')
+        && Date.parse(item.occurredAt) === Date.parse(input.occurredAt)
+        && item.location === input.location.trim()
+        && item.description === input.description.trim()
+        && item.immediateAction === input.immediateAction.trim()
+        && (input.sendToOffice ? typeof item.sentAt === 'string' : item.sentAt === null)),
       input.sendToOffice
         ? 'Report submitted. The principal can see that the student is on the way.'
         : 'Report submitted to the principal.',

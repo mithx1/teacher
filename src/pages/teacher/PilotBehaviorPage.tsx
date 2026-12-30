@@ -65,6 +65,7 @@ function ReferralForm({ busy, onSubmit }: {
   const [studentId, setStudentId] = useState('');
   const [occurredAt, setOccurredAt] = useState('');
   const [category, setCategory] = useState('');
+  const [otherCategory, setOtherCategory] = useState('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [immediateAction, setImmediateAction] = useState('');
@@ -83,6 +84,7 @@ function ReferralForm({ busy, onSubmit }: {
       classId,
       studentId,
       category,
+      ...(category === 'other' ? { otherCategory: otherCategory.trim() } : {}),
       occurredAt: schoolDateTimeToIso(occurredAt),
       location: location.trim(),
       description: description.trim(),
@@ -94,6 +96,7 @@ function ReferralForm({ busy, onSubmit }: {
     setStudentId('');
     setOccurredAt('');
     setCategory('');
+    setOtherCategory('');
     setLocation('');
     setDescription('');
     setImmediateAction('');
@@ -166,11 +169,25 @@ function ReferralForm({ busy, onSubmit }: {
               ))}
             </select>
           </div>
+          {category === 'other' && (
+            <div className="field">
+              <label htmlFor="referral-other-category">Specify behavior type (optional)</label>
+              <input
+                id="referral-other-category"
+                value={otherCategory}
+                maxLength={120}
+                onChange={(event) => setOtherCategory(event.target.value)}
+              />
+            </div>
+          )}
           <div className="field field-wide">
-            <label htmlFor="referral-location">Location (optional)</label>
+            <label htmlFor="referral-location">Location</label>
             <input
               id="referral-location"
               value={location}
+              required
+              pattern=".*\S.*"
+              title="Enter a location, not just spaces."
               maxLength={120}
               onChange={(event) => setLocation(event.target.value)}
             />

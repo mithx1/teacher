@@ -13,7 +13,7 @@ const report = {
   studentId: id,
   category: 'disruption',
   occurredAt: '2026-12-30T01:00:00.000Z',
-  location: '',
+  location: 'Room 1',
   description: 'SECRET-REPORT',
   immediateAction: '',
   sendToOffice: true,
@@ -72,6 +72,10 @@ Deno.test('rejects invalid input before calling the database', async () => {
     const body of [
       null,
       { ...report, category: 'unknown' },
+      { ...report, location: '   ' },
+      { ...report, location: '' },
+      { ...report, otherCategory: 'Wrong category' },
+      { ...report, category: 'other', otherCategory: 'x'.repeat(121) },
       { ...report, description: '   ' },
       { ...report, description: 'x'.repeat(4001) },
       { ...report, occurredAt: '2026-12-30T01:00' },
@@ -84,6 +88,13 @@ Deno.test('rejects invalid input before calling the database', async () => {
     const { response, calls } = await run(post(body));
     assert(response.status === 400 && calls.length === 0, `expected rejection of ${JSON.stringify(body)}`);
   }
+});
+
+Deno.test('accepts and forwards an optional other behavior description', async () => {
+  const { response, calls } = await run(post({ ...report, category: 'other', otherCategory: 'Late arrival' }));
+  assert(response.status === 200, 'expected success');
+  assert((calls[0].body.input_value as Record<string, unknown>).otherCategory === 'Late arrival', 'expected detail');
+  assert((await run(post({ ...report, category: 'other' }))).response.status === 200, 'expected optional detail');
 });
 
 Deno.test('returns known conflicts and hides and never logs database details', async () => {

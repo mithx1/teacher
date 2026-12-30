@@ -4,11 +4,14 @@ export type ReferralAction =
 
 export interface PilotReferral {
   id: string;
+  classId?: string;
+  studentId?: string;
   subject: string;
   section: string;
   studentName: string;
   teacherName: string;
   category: string;
+  otherCategory?: string | null;
   occurredAt: string;
   location: string;
   description: string;
@@ -31,6 +34,7 @@ export interface NewPilotReferral {
   classId: string;
   studentId: string;
   category: string;
+  otherCategory?: string;
   occurredAt: string;
   location: string;
   description: string;

@@ -25,6 +25,8 @@ vi.mock('../data/store', async () => {
 
 const referral = (overrides: Partial<PilotReferral> = {}): PilotReferral => ({
   id: 'case-1',
+  classId: 'math9-rizal',
+  studentId: 's1',
   subject: 'Mathematics 9',
   section: 'Rizal',
   studentName: 'Sample Student',
@@ -85,7 +87,7 @@ describe('pilot behavior referrals', () => {
     found.click();
   });
   const fill = (selector: string, value: string) => act(async () => {
-    const field = container.querySelector<HTMLSelectElement | HTMLTextAreaElement>(selector)!;
+    const field = container.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector)!;
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
     field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   });
@@ -98,6 +100,7 @@ describe('pilot behavior referrals', () => {
     expect(container.querySelector<HTMLInputElement>('#referral-date')!.value).toBe('');
     await fill('#referral-date', '2026-11-30T09:00');
     await fill('#referral-category', 'disruption');
+    await fill('#referral-location', 'Room 1');
     await fill('#referral-description', 'Interrupted the lesson.');
     await act(async () => container.querySelector<HTMLInputElement>('input[type=radio]')!.click());
   };
@@ -119,10 +122,42 @@ describe('pilot behavior referrals', () => {
     expect(container.querySelector<HTMLTextAreaElement>('#referral-description')!.value).toBe('');
   });
 
+  it('requires a nonblank location and submits optional other behavior details', async () => {
+    await render(<PilotBehaviorPage />);
+    await fillReport();
+    const location = container.querySelector<HTMLInputElement>('#referral-location')!;
+    expect(location.required).toBe(true);
+    await fill('#referral-location', '   ');
+    expect(location.checkValidity()).toBe(false);
+    await fill('#referral-location', '  Hallway  ');
+    expect(location.checkValidity()).toBe(true);
+    expect(container.querySelector('#referral-other-category')).toBeNull();
+    await fill('#referral-category', 'other');
+    await fill('#referral-other-category', '  Leaving class  ');
+    await submitForm('.form-card form');
+    expect(posts[0]).toMatchObject({
+      category: 'other', otherCategory: 'Leaving class', location: 'Hallway',
+    });
+    expect(container.querySelector('#referral-other-category')).toBeNull();
+  });
+
+  it('shows other behavior details to the principal and reporting teacher', async () => {
+    referrals = [referral({ category: 'other', otherCategory: 'Leaving class' })];
+    await render(<PilotPrincipalPage />);
+    expect(container.textContent).toContain('Other: Leaving class');
+    await render(<PilotBehaviorPage />);
+    expect(container.textContent).toContain('Other: Leaving class');
+  });
+
   it('treats a report as submitted when only the response was lost', async () => {
     await render(<PilotBehaviorPage />);
     onPost = (body) => {
-      referrals = [referral({ id: String(body.referralId) })];
+      referrals = [referral({
+        id: String(body.referralId),
+        location: 'Room 1',
+        visit: 'returned',
+        sentAt: '2026-11-30T01:05:00Z',
+      })];
       throw new Error('Connection lost');
     };
     await fillReport();
@@ -131,6 +166,75 @@ describe('pilot behavior referrals', () => {
     expect(container.textContent).toContain('Report submitted.');
     expect(container.querySelector<HTMLTextAreaElement>('#referral-description')!.value).toBe('');
   });
+
+  it('keeps edited other details when both submission responses are lost', async () => {
+    await render(<PilotBehaviorPage />);
+    const respond = globalThis.fetch;
+    let online = false;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (!online && init?.method !== 'POST') throw new Error('Offline');
+      return respond(url, init);
+    }));
+    onPost = (body) => {
+      referrals = [referral({
+        id: String(body.referralId),
+        category: 'other',
+        otherCategory: 'Leaving class',
+        location: 'Room 1',
+        visit: 'sent',
+        sentAt: '2026-11-30T01:05:00Z',
+      })];
+      throw new Error('Connection lost');
+    };
+    await fillReport();
+    await fill('#referral-category', 'other');
+    await fill('#referral-other-category', 'Leaving class');
+    await submitForm('.form-card form');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('may already have been saved');
+
+    await fill('#referral-other-category', 'Late arrival');
+    online = true;
+    onPost = () => { throw new Error('Connection lost'); };
+    await submitForm('.form-card form');
+    expect(posts).toHaveLength(2);
+    expect(posts[1].referralId).toBe(posts[0].referralId);
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('may already have been saved');
+    expect(container.textContent).not.toContain('Report submitted.');
+    expect(container.querySelector<HTMLInputElement>('#referral-other-category')!.value).toBe('Late arrival');
+  });
+
+  it.each([
+    ['class', { classId: 'different' }],
+    ['student', { studentId: 'different' }],
+    ['category', { category: 'other' }],
+    ['other details', { otherCategory: 'different' }],
+    ['time', { occurredAt: '2026-11-30T02:00:00Z' }],
+    ['location', { location: 'different' }],
+    ['description', { description: 'different' }],
+    ['immediate action', { immediateAction: 'different' }],
+    ['office visit', { visit: null, sentAt: null }],
+  ] satisfies Array<[string, Partial<PilotReferral>]>)(
+    'does not confirm a lost response when the saved %s differs',
+    async (_field, changed) => {
+      await render(<PilotBehaviorPage />);
+      onPost = (body) => {
+        referrals = [referral({
+          id: String(body.referralId),
+          location: 'Room 1',
+          visit: 'sent',
+          sentAt: '2026-11-30T01:05:00Z',
+          ...changed,
+        })];
+        throw new Error('Connection lost');
+      };
+      await fillReport();
+      await submitForm('.form-card form');
+      expect(container.querySelector('[role=alert]')?.textContent).toContain('may already have been saved');
+      expect(container.textContent).not.toContain('Report submitted.');
+      expect(container.querySelector<HTMLTextAreaElement>('#referral-description')!.value)
+        .toBe('Interrupted the lesson.');
+    },
+  );
 
   it('does not claim a changed report was submitted when the server rejects it', async () => {
     await render(<PilotBehaviorPage />);
