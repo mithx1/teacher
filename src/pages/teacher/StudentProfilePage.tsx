@@ -1,12 +1,13 @@
 import { Link, useParams } from 'react-router';
 import { PageHeading, usePageTitle } from '../../components/common';
+import { PilotStudentDetails } from '../../components/PilotStudentDetails';
 import { classStudents, fullName, getTeacherClass, teacherPeriodGrade } from '../../data/selectors';
 import { useStore } from '../../data/store';
 import { NotFound } from '../NotFound';
 
 export function StudentProfilePage() {
   const { classId = '', studentId = '' } = useParams();
-  const { state, productionMode, databaseStatus } = useStore();
+  const { state, productionMode, databaseStatus, productionSession } = useStore();
   const cls = getTeacherClass(state, classId);
   const student = cls ? classStudents(state, cls).find((item) => item.id === studentId) : undefined;
   usePageTitle(student ? `${fullName(student)} · Student profile` : 'Student profile');
@@ -29,6 +30,9 @@ export function StudentProfilePage() {
         <dt>Account</dt>
         <dd>{productionMode ? 'Roster only' : student.status === 'active' ? 'Active' : 'Invite sent'}</dd>
       </dl>
+      {productionMode && productionSession && (
+        <PilotStudentDetails key={`${cls.id}:${student.id}`} session={productionSession} studentId={student.id} classId={cls.id} editable={false} />
+      )}
       <section aria-labelledby="student-grades-h">
         <h2 id="student-grades-h">Grades so far</h2>
         <p className="muted small-text">Includes draft scores. Students only see released ones.</p>

@@ -115,9 +115,14 @@ export function Layout() {
           <aside id="app-navigation" className={`app-menu${menuOpen ? ' is-open' : ''}`}>
             <nav aria-label="Main navigation" className="app-nav">
               {schoolAdmin ? (
-                <NavLink className="app-nav-link" to="/admin/attendance" onClick={() => setMenuOpen(false)}>
-                  School admin attendance
-                </NavLink>
+                <>
+                  <NavLink className="app-nav-link" to="/admin/attendance" onClick={() => setMenuOpen(false)}>
+                    School admin attendance
+                  </NavLink>
+                  <NavLink className="app-nav-link" to="/admin/students" onClick={() => setMenuOpen(false)}>
+                    School students
+                  </NavLink>
+                </>
               ) : role === 'principal' ? (
                 <NavLink className="app-nav-link" to="/principal" end onClick={() => setMenuOpen(false)}>
                   Behavior referrals
@@ -138,6 +143,16 @@ export function Layout() {
                   <NavLink className="app-nav-link" to="/teacher" end onClick={() => setMenuOpen(false)}>
                     My classes
                   </NavLink>
+                  {productionMode && (
+                    <>
+                      <NavLink className="app-nav-link" to="/teacher/attendance" onClick={() => setMenuOpen(false)}>
+                        Attendance
+                      </NavLink>
+                      <NavLink className="app-nav-link" to="/teacher/roster" onClick={() => setMenuOpen(false)}>
+                        My Roster
+                      </NavLink>
+                    </>
+                  )}
                   <NavLink className="app-nav-link" to="/teacher/behavior" onClick={() => setMenuOpen(false)}>
                     Behavior referrals
                   </NavLink>

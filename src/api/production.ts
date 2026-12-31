@@ -131,11 +131,12 @@ const inFlightReads = new Map<string, Promise<unknown>>();
 export const unknownWriteOutcome =
   'The change may still be processing or may already have been saved. Wait, then refresh and check before trying again.';
 
-async function request<T>(
+export async function request<T>(
   session: AuthSession,
   path: string,
   init: RequestInit = {},
   readOnly = false,
+  timeoutMs?: number,
 ): Promise<T> {
   const refreshed = await refreshAuthSession(session);
   const isWrite = !readOnly && (init.method ?? 'GET').toUpperCase() !== 'GET';
@@ -149,7 +150,7 @@ async function request<T>(
           authorization: `Bearer ${refreshed.accessToken}`,
           ...init.headers,
         },
-      });
+      }, timeoutMs);
     } catch (error) {
       if (isWrite) throw new Error(unknownWriteOutcome, { cause: error });
       throw error;
@@ -195,10 +196,22 @@ async function request<T>(
         throw new Error('A period already starts at that time on this day.');
       }
       if (error?.error === 'student_email_not_available') {
-        throw new Error('One of these emails is already used outside this workspace. Remove that row and try again.');
+        throw new Error('One of these emails is already in use. Remove that row; if the student is already in your school, select the existing student instead.');
       }
       if (error?.error === 'invalid_student_input') {
         throw new Error('A roster row has a missing or too-long name, or an invalid email. Check the rows and try again.');
+      }
+      if (error?.error === 'invalid_student_profile') {
+        throw new Error('Check the name, birthday, address and contact details.');
+      }
+      if (error?.error === 'invalid_medical_document') {
+        throw new Error('Attach a valid PDF, JPEG or PNG document no larger than 5 MB.');
+      }
+      if (error?.error === 'medical_document_required') {
+        throw new Error('A medical condition must keep at least one document.');
+      }
+      if (error?.error === 'invalid_medical_record') {
+        throw new Error('Enter a medical condition or allergy.');
       }
       if (error?.error === 'score_save_rejected') {
         throw new Error('The score was not saved. Check that it is within range and the student is still enrolled.');
@@ -292,14 +305,6 @@ export const createProductionClass = (
   'createClass',
   input,
 );
-
-export const addProductionStudents = (
-  session: AuthSession,
-  classId: string,
-  students: Array<{ firstName: string; middleName?: string; lastName: string; email: string }>,
-) => productionTeacherAction<{
-  students: TeacherWorkspace['classes'][number]['students'];
-}>(session, 'addStudents', { classId, students });
 
 export const createProductionAssessment = (
   session: AuthSession,

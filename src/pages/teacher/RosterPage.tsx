@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Button, Input, Label, Text, TextArea, TextField } from 'react-aria-components';
 import { Link, useParams } from 'react-router';
 import { errorMessage } from '../../api/http';
-import { addProductionStudents } from '../../api/production';
 import { Badge, ClassNav, PageHeading, Status, usePageTitle } from '../../components/common';
 import { MAX_ROSTER_ROWS, parseRoster, validateRoster } from '../../data/rosterImport';
 import { classStudents, getTeacherClass } from '../../data/selectors';
@@ -30,7 +29,7 @@ const isBlank = (r: DraftRow) => !r.firstName.trim() && !r.middleName.trim() && 
 
 export function RosterPage() {
   const { classId = '' } = useParams();
-  const { state, dispatch, productionMode, productionSession, reloadProduction } = useStore();
+  const { state, dispatch, productionMode } = useStore();
   const [text, setText] = useState('');
   const [rows, setRows] = useState<DraftRow[]>(() => [blankRow()]);
   const [focusId, setFocusId] = useState<number | null>(null);
@@ -70,16 +69,8 @@ export function RosterPage() {
     setError('');
     setSaving(true);
     try {
-      if (productionMode && productionSession) {
-        await addProductionStudents(productionSession, cls.id, toAdd);
-        const refreshed = await reloadProduction();
-        setStatus(refreshed
-          ? `Added ${count} to the database.`
-          : `Added ${count} to the database. Refresh the page before adding more.`);
-      } else {
-        dispatch({ type: 'addStudents', classId: cls.id, students: toAdd });
-        setStatus(`Added ${count} to the demo.`);
-      }
+      dispatch({ type: 'addStudents', classId: cls.id, students: toAdd });
+      setStatus(`Added ${count} to the demo.`);
       // Keep rows that still need fixing; otherwise start over with one empty row.
       // Filter current rows, not the ones captured at click time, so edits made during the save survive.
       setRows((current) => {
@@ -132,15 +123,13 @@ export function RosterPage() {
         </div>
       </section>
 
+      {productionMode ? <p>Contact the school admin to add or change students.</p> : (
       <section aria-labelledby="import-h">
         <h2 id="import-h">Add students</h2>
         <p>
           Type students into the table. Press Enter or <strong>Add row</strong> for another row. Nothing is saved until
           you press <strong>Add students</strong>.
         </p>
-        {productionMode && (
-          <p>Use invented names and test email domains: example.com, example.net, example.org, or domains ending in .test, .invalid, or .example.</p>
-        )}
         {/* Enter in any cell submits this form, which adds a row; saving is a separate button. */}
         {/* noValidate: the browser's email check would block adding rows; validateRoster reports problems instead. */}
         <form noValidate onSubmit={(event) => { event.preventDefault(); addRow(); }}>
@@ -243,6 +232,7 @@ export function RosterPage() {
           </Button>
         </div>
       </section>
+      )}
     </>
   );
 }

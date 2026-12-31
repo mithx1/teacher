@@ -152,11 +152,12 @@ sequenceDiagram
     Function-->>Store: workspace, classes, roster, assessments and scores
 ```
 
-Teacher screens call focused operations for class, roster, assessment, release,
+Teacher screens call focused operations for class, assessment, release,
 auto-release and score changes. Score, release, and auto-release responses update
 the current state directly. Structural changes reload the authorized workspace;
-a reload failure is reported separately from a successful write. Synthetic roster
-entries do not receive invitations or authenticate as students in this pilot.
+a reload failure is reported separately from a successful write. The school admin
+manages synthetic roster entries through `pilot-students`; operator-linked
+synthetic students can authenticate, but invitations are not sent.
 Class and assessment creation sends an operation ID so a lost HTTP response can
 be retried without creating a duplicate record. Score and release responses carry
 the authoritative database timestamps used by the browser.
@@ -195,7 +196,8 @@ limited to the server role.
 | `me` | Return the authenticated application profile and provision the first confirmed user/workspace when needed |
 | `workspaces` | Return workspaces/classes/assessments the teacher may test |
 | `save-score` | Validate and transactionally save a normalized score plus audit event |
-| `teacher-operations` | Load a normalized teacher workspace and perform class, roster, assessment and synthetic pilot attendance operations |
+| `teacher-operations` | Load a normalized teacher workspace and perform class, assessment and synthetic pilot attendance operations |
+| `pilot-students` | Admin roster and profile management; class-scoped teacher profile and document reads |
 | `behavior-referrals` | Submit, list, and act on behavior referrals for the reporting teacher or the school principal; tell a student only whether to go to the office |
 | `student-data` | Load released grades and persisted seen timestamps for the linked synthetic student |
 | `student-read-state` | Persist seen timestamps for released assessments visible to the linked student |
@@ -203,7 +205,10 @@ limited to the server role.
 ## Relational data model
 
 The normalized schema implements the production score slice and the synthetic-data
-teacher attendance and behavior-referral pilots.
+teacher attendance, student profiles and behavior-referral pilots. Synthetic
+medical documents are stored privately in PostgreSQL and accessed only through
+authorized operations; this pilot implementation does not decide production
+medical storage or approve real data.
 
 ```mermaid
 erDiagram

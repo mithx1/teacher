@@ -35,12 +35,6 @@ const operation = (
         auto_release_value: input.autoRelease ?? false,
         operation_id: input.operationId,
       });
-    case 'addStudents':
-      return rpc('add_teacher_students', {
-        actor_user_id: actorUserId,
-        target_class_id: input.classId,
-        students_value: input.students,
-      });
     case 'createAssessment':
       return rpc('create_teacher_assessment', {
         actor_user_id: actorUserId,

@@ -7,6 +7,7 @@ const AssessmentPage = lazy(() => import('./pages/teacher/AssessmentPage').then(
 const AttendancePage = lazy(() => import('./pages/teacher/AttendancePage').then((module) => ({ default: module.AttendancePage })));
 const PilotAttendancePage = lazy(() => import('./pages/teacher/PilotAttendancePage').then((module) => ({ default: module.PilotAttendancePage })));
 const ClassPage = lazy(() => import('./pages/teacher/ClassPage').then((module) => ({ default: module.ClassPage })));
+const ClassPickerPage = lazy(() => import('./pages/teacher/ClassPickerPage').then((module) => ({ default: module.ClassPickerPage })));
 const RosterPage = lazy(() => import('./pages/teacher/RosterPage').then((module) => ({ default: module.RosterPage })));
 const SchemePage = lazy(() => import('./pages/teacher/SchemePage').then((module) => ({ default: module.SchemePage })));
 const StudentProfilePage = lazy(() => import('./pages/teacher/StudentProfilePage').then((module) => ({ default: module.StudentProfilePage })));
@@ -21,6 +22,8 @@ const StudentHome = lazy(() => import('./pages/student/StudentHome').then((modul
 const NotFound = lazy(() => import('./pages/NotFound').then((module) => ({ default: module.NotFound })));
 const ProductionPage = lazy(() => import('./pages/ProductionPage').then((module) => ({ default: module.ProductionPage })));
 const SchoolAdminAttendancePage = lazy(() => import('./pages/admin/AttendancePage').then((module) => ({ default: module.SchoolAdminAttendancePage })));
+const SchoolAdminStudentsPage = lazy(() => import('./pages/admin/StudentsPage').then((module) => ({ default: module.SchoolAdminStudentsPage })));
+const SchoolAdminStudentProfilePage = lazy(() => import('./pages/admin/StudentProfilePage').then((module) => ({ default: module.SchoolAdminStudentProfilePage })));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((module) => ({ default: module.ResetPasswordPage })));
 
 function Home() {
@@ -69,7 +72,11 @@ export function AppRoutes() {
         <Route path="production" element={<ProductionPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="admin/attendance" element={<SchoolAdminAttendancePage />} />
+        <Route path="admin/students" element={<SchoolAdminStudentsPage />} />
+        <Route path="admin/students/:studentId" element={<SchoolAdminStudentProfilePage />} />
         <Route path="teacher" element={<TeacherHome />} />
+        <Route path="teacher/attendance" element={<ClassPickerPage destination="attendance" />} />
+        <Route path="teacher/roster" element={<ClassPickerPage destination="roster" />} />
         <Route path="teacher/behavior" element={<TeacherBehaviorRoute />} />
         <Route path="teacher/classes/:classId" element={<ClassPage />} />
         <Route

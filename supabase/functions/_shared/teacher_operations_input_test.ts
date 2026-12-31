@@ -22,11 +22,6 @@ Deno.test('accepts teacher operations and the school attendance class list', () 
       autoRelease: true,
     },
     {
-      action: 'addStudents',
-      classId,
-      students: [{ firstName: 'Ana', middleName: 'Maria', lastName: 'Reyes', email: 'ana@example.invalid' }],
-    },
-    {
       action: 'createAssessment',
       operationId,
       classId,
@@ -89,9 +84,9 @@ Deno.test('rejects malformed and unbounded fields', () => {
     !isTeacherOperationInput({
       action: 'addStudents',
       classId,
-      students: [{ firstName: 'Ana', lastName: 'Reyes', email: 'invalid' }],
+      students: [{ firstName: 'Ana', lastName: 'Reyes', email: 'ana@example.invalid' }],
     }),
-    'expected email validation',
+    'teachers cannot add roster students',
   );
   assert(
     !isTeacherOperationInput({

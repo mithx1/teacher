@@ -266,7 +266,8 @@ Open `/#/production`.
 3. Sign in.
 4. The backend provisions/maps the application user and first workspace.
 5. Select **Open my classes**.
-6. Add a class, synthetic roster, and assessment, then enter scores.
+6. Add a class. A provisioned school admin adds a synthetic roster; then add an
+   assessment and enter scores.
 7. Refresh and confirm the normalized records are still present.
 
 ### Link an existing synthetic student for sign-in
@@ -323,6 +324,22 @@ prove who controls an account. Never link an account just because its email
 matches; verify that the operator created or controls the intended test account.
 Do not use this workflow for real students or put passwords or service-role
 keys in frontend code or documentation.
+
+### Manage synthetic student profiles
+
+The pilot school admin is provisioned by a trusted operator as described in
+[ADR-021](adr/0021-teacher-attendance-edits-and-school-admin.md). Sign in as
+that admin to import synthetic students into a class, select an existing school
+student for another class, and edit profile and medical details. Teachers see
+profiles only through classes in which the students are enrolled.
+The profile migration backfills existing rosters and stops if one student is
+already enrolled across different schools; reconcile such records before
+applying it.
+
+Each condition needs at least one synthetic PDF, JPEG or PNG document, no more
+than 5 MB each. Additional documents may be added, replaced or removed, but a
+condition must retain one. The pilot stores these files privately in PostgreSQL;
+this is not approved storage for real medical records. Do not enter real data.
 
 ### Set up a principal
 

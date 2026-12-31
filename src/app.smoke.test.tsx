@@ -29,6 +29,8 @@ describe('routes render', () => {
     expect(html).toContain('Main navigation');
     expect(html).toContain('aria-label="Your classes"');
     expect(html).toContain('Open gradebook for Mathematics 9');
+    expect(html).not.toContain('href="/teacher/attendance"');
+    expect(html).not.toContain('href="/teacher/roster"');
     expect(html).toContain('badge-warn');
     expect(html).toContain('drafts');
     expect(html).not.toContain('Teaching overview');
@@ -103,6 +105,22 @@ describe('routes render', () => {
     expect(html).toContain('Paste many students');
   });
 
+  it('does not offer roster editing in the signed-in pilot', async () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => JSON.stringify({
+        accessToken: 'test', refreshToken: 'test', expiresAt: Date.now() + 60_000,
+      }),
+    });
+    try {
+      const html = await render('/teacher/classes/math9-rizal/roster');
+      expect(html).toContain('Contact the school admin');
+      expect(html).not.toContain('Paste many students');
+      expect(html).not.toContain('+ Add row');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not show one teacher another teacher’s class route', async () => {
     expect(await render('/teacher/classes/eng9-rizal', 't1')).toContain('Page not found');
     expect(await render('/teacher/classes/math9-rizal', 't2')).toContain('Page not found');
@@ -175,6 +193,8 @@ describe('routes render', () => {
     try {
       const html = await render('/teacher/classes/math9-rizal/attendance');
       expect(html).toContain('Teacher pilot.');
+      expect(html).toContain('href="/teacher/attendance"');
+      expect(html).toContain('href="/teacher/roster"');
       expect(html).toContain('Loading attendance');
       expect(html).not.toContain('Earlier-period follow-up');
     } finally {

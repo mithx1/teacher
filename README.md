@@ -67,8 +67,8 @@ The `#/production` page can create a **development Supabase teacher account**
 when signup is enabled for the configured hosted project. It is a synthetic-data
 pilot, not a public production gradebook service:
 
-- use test information only, not real student names, grades, attendance, or
-  behavior records;
+- use test information and documents only, not real student names, grades,
+  attendance, behavior or medical records;
 - roster emails must use `example.com`, `example.net`, `example.org`, or a
   domain ending in `.test`, `.invalid`, or `.example`;
 - email confirmation is turned off during the synthetic-data pilot
@@ -78,8 +78,8 @@ pilot, not a public production gradebook service:
   described in [the development guide](docs/development.md#run-the-browser-against-supabase);
 - newly confirmed users receive a test application profile and development
   workspace;
-- after sign-in, the teacher can create classes, roster entries, assessments and
-  scores in normalized development database records;
+- after sign-in, the teacher can create classes and assessments and enter scores;
+  an operator-provisioned school admin manages synthetic students and rosters;
 - backups, privacy controls, recovery, retention, and production operations have
   not been approved for real users.
 
@@ -96,8 +96,8 @@ The current flow is:
 2. She is signed in immediately (email confirmation is off during the pilot).
 3. The backend provisions an application profile and a development workspace.
 4. She selects **Open my classes** and sees only her authorized workspace.
-5. She creates a class, adds synthetic students, creates an assessment, and
-   enters scores. Score and release changes update locally after the server
+5. She creates a class; the school admin adds synthetic students to its roster.
+   She creates an assessment and enters scores. Score and release changes update locally after the server
    confirms them; structural changes reload the normalized workspace.
 
 Important limits:
@@ -107,6 +107,9 @@ Important limits:
 - Roster import does not send invitation email. Existing synthetic roster rows
   can only be linked to temporary student logins by a project operator; see
   [the development guide](docs/development.md#link-an-existing-synthetic-student-for-sign-in).
+- The admin can complete student profiles and attach synthetic documents to
+  medical conditions. Teachers can view profiles for their own enrolled
+  students but cannot edit them. This is not approved for real medical data.
 - Public sign-up cannot claim or link to an existing synthetic student row.
 - The unsigned **View as Student** switch is only a simulation. Operator-linked
   synthetic students can sign in to view released grades; roster invitations
@@ -204,7 +207,8 @@ authorization. Do not treat either mode as ready for real student records.
 
 | Feature or record | Unsigned browser demo | Signed-in teacher pilot |
 |---|:---:|:---:|
-| Teacher roster | Browser only | Normalized database records |
+| Teacher roster | Browser only, teacher-managed | Admin-managed normalized database records; teacher view-only |
+| Student profiles and medical documents | Not available | Admin-managed synthetic data; enrolled teachers can view |
 | Classes and assessments | Browser only | Normalized database records |
 | Scores and comments | Browser only | Normalized database records with audit events |
 | Draft/released and automatic release | Browser only | Normalized database records |

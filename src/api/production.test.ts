@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { downloadPilotMedicalDocument, savePilotMedicalRecord } from './pilotStudents';
 import {
   createProductionAssessment,
   loadPilotAttendance,
@@ -110,6 +111,63 @@ describe('production errors', () => {
       const request = createProductionAssessment(session, assessmentInput);
       const assertion = expect(request).rejects.toThrow('refresh and check before trying again');
       await vi.advanceTimersByTimeAsync(15_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['upload', 'download'])('allows a slow document %s to finish', async (operation) => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn((_input: RequestInfo | URL, init: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const body = '{"name":"test.pdf","type":"application/pdf","data":"JVBERi0="}';
+          if (operation === 'upload') {
+            setTimeout(() => resolve(new Response(body)), 30_000);
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          } else {
+            resolve(new Response(new ReadableStream<Uint8Array>({
+              start(controller) {
+                const timer = setTimeout(() => {
+                  controller.enqueue(new TextEncoder().encode(body));
+                  controller.close();
+                }, 30_000);
+                init.signal?.addEventListener('abort', () => {
+                  clearTimeout(timer);
+                  controller.error(new Error('aborted'));
+                });
+              },
+            })));
+          }
+        }));
+      vi.stubGlobal('fetch', fetchMock);
+      const pending = operation === 'upload'
+        ? savePilotMedicalRecord(session, 'student', { kind: 'condition', description: 'Test', fileName: 'test.pdf', fileType: 'application/pdf', data: 'A'.repeat(6_990_508) })
+        : downloadPilotMedicalDocument(session, 'student', 'record', 'document');
+      const assertion = expect(pending).resolves.toBeDefined();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await assertion;
+      if (operation === 'upload') {
+        expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).record.data).toHaveLength(6_990_508);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('still times out a stalled document upload with an uncertain outcome', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        })));
+      const pending = savePilotMedicalRecord(session, 'student', {
+        kind: 'condition', description: 'Test', fileName: 'test.pdf', fileType: 'application/pdf', data: 'JVBERi0=',
+      });
+      const assertion = expect(pending).rejects.toThrow('refresh and check before trying again');
+      await vi.advanceTimersByTimeAsync(120_000);
       await assertion;
     } finally {
       vi.useRealTimers();

@@ -17,11 +17,6 @@ export type TeacherOperationInput =
     autoRelease?: boolean;
   }
   | {
-    action: 'addStudents';
-    classId: string;
-    students: SyntheticStudentInput[];
-  }
-  | {
     action: 'createAssessment';
     operationId: string;
     classId: string;
@@ -172,7 +167,7 @@ const isDate = (value: unknown): value is string => {
 const isTime = (value: unknown): value is string =>
   typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
-const isStudent = (value: unknown): value is SyntheticStudentInput => {
+export const isSyntheticStudentInput = (value: unknown): value is SyntheticStudentInput => {
   if (!value || typeof value !== 'object') return false;
   const student = value as Partial<SyntheticStudentInput>;
   return (
@@ -201,14 +196,6 @@ export const isTeacherOperationInput = (value: unknown): value is TeacherOperati
         // The database checks the scheme id; keep the list there only.
         isText(input.schemeId, 80) &&
         (input.autoRelease === undefined || typeof input.autoRelease === 'boolean')
-      );
-    case 'addStudents':
-      return (
-        isUuid(input.classId) &&
-        Array.isArray(input.students) &&
-        input.students.length > 0 &&
-        input.students.length <= 100 &&
-        input.students.every(isStudent)
       );
     case 'createAssessment':
       return (
